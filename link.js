@@ -1,10 +1,10 @@
-// ربط كلود: الجوال يرفع نسخة مشفّرة من القائمة، ويستلم تعديلات كلود ويطبقها عنده. الأصل دايم اللي بالجوال
+// ربط كلود أو أي أداة: الجوال يرفع نسخة مشفّرة من القائمة، ويستلم تعديلات الأداة ويطبقها عنده. الأصل دايم اللي بالجوال
 import { boxOf, lock, unlock } from './crypt.js';
 import { act } from './list.js';
 import { SERVER, send } from './push.js';
 export { newToken } from './crypt.js';
 export const address = t => `${SERVER}/mcp/${t}`, adder = t => `https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=${encodeURIComponent('التزاماتي')}&connectorUrl=${encodeURIComponent(address(t))}`;
-// L = { t: مفتاح الرابط، ack: آخر تعديل وصل، h: بصمة آخر نسخة مرفوعة }. ترجع أسماء اللي غيّرها كلود
+// L = { t: مفتاح الرابط، ack: آخر تعديل وصل، h: بصمة آخر نسخة مرفوعة }. ترجع أسماء اللي غيّرتها الأداة
 export async function exchange(S, L, shot, mark) {
   const id = await boxOf(L.t), names = [];
   for (let i = 0; i < 4; i++) {

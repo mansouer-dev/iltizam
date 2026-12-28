@@ -2,18 +2,20 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://iltizam.supermansouer.workers.dev; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types iltizam">
 <title>التزاماتي: كل اللي عليك بتقويم واحد</title>
 <meta name="description" content="اكتب أي شي عليك وحدد نوعه بنفسك: اشتراك، التزام، دين. يطلع لك على التقويم ويجيك إشعار قبل موعده. مجاني وبدون تسجيل.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#03642b" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#013c18" media="(prefers-color-scheme:dark)">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="التزاماتي"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="format-detection" content="telephone=no">
 <link rel="manifest" href="app.webmanifest"><link rel="icon" href="icon-192.png" type="image/png"><link rel="apple-touch-icon" href="icon-180.png">
-<meta property="og:title" content="التزاماتي"><meta property="og:description" content="اشتراك، التزام، دين، أو أي موعد: كلها على تقويم واحد، وإشعار قبل كل موعد."><meta property="og:type" content="website"><meta property="og:locale" content="ar_SA"><meta property="og:url" content="https://mansouer-dev.github.io/iltizam/"><meta property="og:image" content="https://mansouer-dev.github.io/iltizam/share.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
+<meta property="og:title" content="التزاماتي"><meta property="og:description" content="اشتراك، التزام، دين، أو أي موعد: كلها على تقويم واحد، وإشعار قبل كل موعد."><meta property="og:type" content="website"><meta property="og:locale" content="ar_SA"><meta property="og:url" content="https://iltizam.supermansouer.workers.dev/"><meta property="og:image" content="https://iltizam.supermansouer.workers.dev/share.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="fonts/changa.woff" as="font" type="font/woff" crossorigin><link rel="preload" href="fonts/plex-400.woff" as="font" type="font/woff" crossorigin>
 <link rel="stylesheet" href="style.css">
+<script src="moved.js"></script>
 </head>
 <body>
+<div id="moved" class="stack" hidden><h2>التزاماتي انتقل لعنوان لحاله</h2><p>صار له عنوان مستقل عشان تكون قائمتك معزولة عن أي موقع ثاني. انسخ قائمتك والصقها هناك.</p><button type="button" class="btn">انسخ قائمتي</button><a class="btn alt">افتح العنوان الجديد</a><button type="button" class="btn alt" hidden>لصقتها هناك، امسحها من هنا</button></div>
 <header class="band">
   <div class="top"><h1 id="mo" aria-live="polite"></h1><button type="button" id="now" hidden>اليوم</button><button type="button" id="prev" aria-label="الشهر اللي قبله"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button><button type="button" id="next" aria-label="الشهر اللي بعده"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button></div>
   <div class="days" aria-hidden="true"><span>أحد</span><span>اثنين</span><span>ثلاثاء</span><span>أربعاء</span><span>خميس</span><span>جمعة</span><span>سبت</span></div>
@@ -24,12 +26,12 @@
   <section class="tip" id="tip" hidden><p id="tt"></p><button type="button" id="tb"></button></section>
   <section class="soon" id="soon" hidden><span>أقرب موعد</span><b id="nn"></b><strong id="nw"></strong><span id="nd"></span><button type="button" class="btn alt" id="np">دفعتها</button></section>
   <section id="loose" hidden><h2>ناقصها تاريخ</h2><ul class="rows" id="lr"></ul></section>
-  <section><div class="head"><h2 id="lt"></h2><button type="button" id="clear" hidden>كل الشهر</button></div><ul class="rows" id="list"></ul><p class="empty" id="empty" hidden></p><div id="start" hidden><button type="button" id="hc2">خل كلود يدخلها عنك</button><button type="button" id="hv">عندك نسخة؟ الصقها</button></div></section>
+  <section><div class="head"><h2 id="lt"></h2><button type="button" id="clear" hidden>كل الشهر</button></div><ul class="rows" id="list"></ul><p class="empty" id="empty" hidden></p><div id="start" hidden><button type="button" id="hc2">خل كلود أو أداتك تدخلها عنك</button><button type="button" id="hv">عندك نسخة؟ الصقها</button></div></section>
   <section id="parts" hidden><div class="head"><h2>اللي لها نهاية</h2><b id="pt"></b></div><ul class="plans" id="pl"></ul></section>
   <section id="cost" hidden><h2>كم تكلفك بالسنة</h2><ul class="costs" id="cl"></ul><p class="note" id="heavy" hidden></p></section>
-  <footer><p>مجاني وبدون تسجيل. قائمتك محفوظة بجوالك، ولا تطلع نسختها المشفّرة إلا إذا ربطت كلود. وسيرفر التنبيهات يوصله وقت الإشعار ونص مشفّر ما يقدر يقراه، بدون اسم ولا مبلغ.</p><p>سواها <a href="https://x.com/mansouer_" rel="noopener" target="_blank">منصور</a>. <a href="https://mansouer-dev.github.io/">أدوات وألعاب ثانية</a>.</p></footer>
+  <footer><p>مجاني وبدون تسجيل. قائمتك محفوظة بجوالك، ولا تطلع منه نسخة مشفّرة إلا إذا ربطت أداة ذكاء. وسيرفر التنبيهات يوصله وقت الإشعار ونص مشفّر ما يقدر يقراه، بدون اسم ولا مبلغ.</p><p>سواها <a href="https://x.com/mansouer_" rel="noopener" target="_blank">منصور</a>. <a href="https://mansouer-dev.github.io/">أدوات وألعاب ثانية</a>.</p></footer>
 </main>
-<div class="bar"><div id="say" role="status" hidden></div><div class="acts"><button type="button" class="btn" id="add">أضف</button><button type="button" class="btn alt set" id="ai" aria-label="خل كلود يدخلها عنك"><svg viewBox="0 0 24 24"><path d="M4 5h16v11.500H10L5.500 20v-3.500H4Z"/><path d="M12 8v5.500m-2.750-2.750h5.500"/></svg></button><button type="button" class="btn alt set" id="set" aria-label="التنبيهات والإعدادات"><svg viewBox="0 0 24 24"><path d="M6 9.5a6 6 0 0 1 12 0c0 5 2 6 2 7H4c0-1 2-2 2-7Z"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg></button></div></div>
+<div class="bar"><div id="say" role="status" hidden></div><div class="acts"><button type="button" class="btn" id="add">أضف</button><button type="button" class="btn alt set" id="ai" aria-label="خل الذكاء يدخلها عنك"><svg viewBox="0 0 24 24"><path d="M4 5h16v11.500H10L5.500 20v-3.500H4Z"/><path d="M12 8v5.500m-2.750-2.750h5.500"/></svg></button><button type="button" class="btn alt set" id="set" aria-label="التنبيهات والإعدادات"><svg viewBox="0 0 24 24"><path d="M6 9.5a6 6 0 0 1 12 0c0 5 2 6 2 7H4c0-1 2-2 2-7Z"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg></button></div></div>
 
 <dialog id="edit" aria-labelledby="eh"><form id="ef" novalidate>
   <h2 id="eh"></h2>
@@ -52,11 +54,16 @@
   <div class="end"><button type="button" class="btn alt" data-close>تمام</button></div>
 </div></dialog>
 
-<dialog id="bot" aria-labelledby="ah"><div class="stack"><h2 id="ah">خل كلود يدخلها عنك</h2>
-  <p>اربطه مرة وحدة، وبعدها قل لكلود بكلامك: «عليّ دين 500 لمحمد يوم 15»، ويدخلها هنا وتجيك تنبيهاتها.</p>
-  <button type="button" class="btn" id="bm">جهّز الرابط</button>
-  <div class="stack" id="bl" hidden><ol class="nums"><li>اضغط «أضفه لكلود»، ثم Add.</li><li>بأي محادثة، قل لكلود وش عليك ومتى.</li><li>تلقاها هنا أول ما تفتح التطبيق.</li></ol><div class="end"><a class="btn" id="ba" target="_blank" rel="noopener noreferrer">أضفه لكلود</a><button type="button" class="btn alt" id="bc">انسخ الرابط</button><button type="button" class="btn alt bad" id="bx">افصله</button></div><p class="soft">إذا ما فتح معك، انسخ الرابط وروح لإعدادات كلود، ثم Connectors، ثم Add custom connector، والصقه.</p></div>
-  <p class="tell" id="bw" role="status"></p><div class="end"><button type="button" class="btn alt" data-close>تمام</button></div></div></dialog>
+<dialog id="bot" aria-labelledby="ah"><div class="stack"><h2 id="ah">خل الذكاء يدخلها عنك</h2>
+  <p>تقول له بكلامك «عليّ دين 500 لمحمد يوم 15»، ويرتبها هنا وتجيك تنبيهاتها.</p>
+  <section class="way"><h3>كلود، وأي أداة تدعم الموصلات</h3>
+    <button type="button" class="btn" id="bm">جهّز رابطك</button>
+    <div class="stack" id="bl" hidden><div class="end"><a class="btn" id="ba" target="_blank" rel="noopener noreferrer">أضفه لكلود</a><button type="button" class="btn alt" id="bc">انسخ الرابط</button><button type="button" class="btn alt bad" id="bx">افصله</button></div><p class="soft">بأداة غير كلود: أضف موصل جديد (MCP)، والصق الرابط، واختر بدون تسجيل دخول. وكلود نفس الشي إذا ما فتح معك: الإعدادات، ثم Connectors، ثم Add custom connector.</p><button type="button" class="btn alt" id="bu" hidden></button></div>
+    <p class="tell" id="bw" role="status"></p></section>
+  <section class="way"><h3>أداة ما تدعمها؟</h3><p class="soft">تنسخ لها الشرح وتكتب بعده وش عليك، وتلصق ردها هنا. بدون ربط ولا سيرفر.</p><div class="end"><button type="button" class="btn alt" id="bp">انسخ الشرح</button><button type="button" class="btn alt" id="bq">الصق ردها</button></div></section>
+  <div class="end"><button type="button" class="btn alt" data-close>تمام</button></div></div></dialog>
+
+<dialog id="reply" aria-labelledby="rh"><div class="stack"><h2 id="rh">الصق رد الأداة</h2><label>الرد كامل<textarea id="rt" rows="6" autocomplete="off" spellcheck="false" dir="auto"></textarea></label><p class="tell" id="rw" role="status"></p><div class="end"><button type="button" class="btn" id="rg">أضفها</button><button type="button" class="btn alt" data-close>إلغاء</button></div></div></dialog>
 
 <dialog id="back" aria-labelledby="bh"><div class="stack"><h2 id="bh">استرجع نسخة</h2><label>الصق النسخة هنا<textarea id="bt" rows="5" autocomplete="off" spellcheck="false" dir="ltr"></textarea></label><p class="tell" id="bs" role="status"></p><div class="end"><button type="button" class="btn" id="bg">استرجعها</button><button type="button" class="btn alt" data-close>إلغاء</button></div></div></dialog>
 
@@ -65,6 +72,7 @@
   <li><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8m-4-4h8"/></svg><span>انزل واختر «إضافة إلى الشاشة الرئيسية».</span></li>
   <li><svg viewBox="0 0 24 24"><path d="M6 9.5a6 6 0 0 1 12 0c0 5 2 6 2 7H4c0-1 2-2 2-7Z"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg><span>افتحه من الأيقونة الجديدة، وبعد ما تضيف أول واحد اضغط «فعّلها».</span></li>
 </ol><p class="tell" id="hm" role="status" hidden>اللي كتبته هنا ما ينتقل لحاله. انسخه، والصقه بعد ما تفتح التطبيق من شاشتك.</p><div class="end"><button type="button" class="btn" id="hc" hidden>انسخ قائمتي</button><button type="button" class="btn alt" data-close>تمام</button></div></div></dialog>
+<template id="auto"><svg viewBox="0 0 24 24"><path d="M20 7v4h-4M4 17v-4h4"/><path d="M5.6 9A7 7 0 0 1 18 7.6L20 11M4 13l2 3.4A7 7 0 0 0 18.4 15"/></svg></template>
 <script type="module" src="app.js"></script>
 </body>
 </html>

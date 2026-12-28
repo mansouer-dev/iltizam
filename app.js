@@ -1,9 +1,10 @@
-// التزاماتي: القائمة محفوظة بهالجهاز، وما يطلع منها شي إلا مشفّر: رسائل التنبيه، ونسخة لكلود إذا ربطه صاحبها.
+// التزاماتي: القائمة محفوظة بهالجهاز، وما يطلع منها شي إلا مشفّر: رسائل التنبيه، ونسخة لأداة الذكاء إذا ربطها صاحبها.
 import { at, parts, iso, num, next, between, lastOf, here, key, isDue, current, ahead, progress, EVERY, TIMES } from './dues.js';
 import { item, read, day, before, fix } from './list.js';
 import { plan, cnt, days, wait, money, riyal, pays, list } from './remind.js';
 import * as Push from './push.js';
 import * as Link from './link.js';
+import { answer, prompt as guideText, shape } from './ask.js';
 import { b64, un64 } from './crypt.js';
 
 const $ = s => document.querySelector(s), mk = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; if (t === 'button') e.type = 'button'; return e; };
@@ -12,7 +13,7 @@ const sum = L => fix(L.reduce((n, x) => n + x, 0)), nid = () => Date.now().toStr
 const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 
 // ————— المحفوظ: أي شي ينقرأ ينفحص قبل ما ينعرض
-const KEY = 'iltizam', load = o => ({ ...read(o), hour: Number.isInteger(o?.hour) && o.hour >= 6 && o.hour <= 23 ? o.hour : 10, before: before(o?.before), push: o?.push === true, quiet: o?.quiet === true, sent: typeof o?.sent === 'string' ? o.sent.slice(0, 80) : '', sentAt: +o?.sentAt || 0, link: /^[\w-]{43}$/.test(o?.link?.t) ? { t: o.link.t, ack: Number.isInteger(o.link.ack) ? o.link.ack : 0, h: typeof o.link.h === 'string' ? o.link.h.slice(0, 80) : '', used: +o.link.used || 0 } : null });
+const KEY = 'iltizam', load = o => ({ ...read(o), hour: Number.isInteger(o?.hour) && o.hour >= 6 && o.hour <= 23 ? o.hour : 10, before: before(o?.before), push: o?.push === true, quiet: o?.quiet === true, sent: typeof o?.sent === 'string' ? o.sent.slice(0, 80) : '', sentAt: +o?.sentAt || 0, link: /^[\w-]{43}$/.test(o?.link?.t) ? { t: o.link.t, ack: Number.isInteger(o.link.ack) ? o.link.ack : 0, h: typeof o.link.h === 'string' ? o.link.h.slice(0, 80) : '', used: +o.link.used || 0 } : null, back: o?.back && Array.isArray(o.back.items) ? { ...read(o.back), at: +o.back.at || 0 } : null });
 let S = load(null), mem = false; try { S = load(JSON.parse(localStorage.getItem(KEY) ?? 'null')); } catch { mem = true; }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ v: 1, ...S })); } catch { if (!mem) tell('متصفحك ما يسمح بالحفظ، فالقائمة تروح إذا قفلت الصفحة.'); mem = true; } };
 let today = here(), view = parts(today), pick = null, fail = false, prompt = null;
@@ -38,13 +39,12 @@ function paint() {
   $('#add').textContent = pick === null ? (items.length ? 'أضف' : 'أضف أول واحد') : `أضف على ${say(pick)}`; plans(); costs(); tip(); badge();
 }
 const did = x => x.amount ? 'دفعتها' : 'خلصتها';
-const SYNC = '<svg viewBox="0 0 24 24"><path d="M20 7v4h-4M4 17v-4h4"/><path d="M5.6 9A7 7 0 0 1 18 7.6L20 11M4 13l2 3.4A7 7 0 0 0 18.4 15"/></svg>';
 function row({ x, day: n, open }) {
   const { paid } = S, late = open && n < today, li = mk('li', n === undefined ? 'ask' : late ? 'late' : open ? '' : 'gone'), b = mk('button', 'row'), a = mk('span'), z = mk('span'), g = x.last ? progress(x, today, paid) : null;
   a.append(mk('b', '', x.name), mk('small', '', list(n !== undefined && WD[parts(n).w], x.type, x.every !== 'once' && EVERY[x.every], g?.left && g.n > 1 && `باقي ${pays(g.left, x)}`))); if (x.amount) z.append(mk('b', '', money(x.amount))); z.append(mk('small', '', n === undefined ? 'حدد اليوم' : late ? `متأخر ${days(today - n)}` : paid[key(x, n)] !== undefined ? did(x) : wait(n - today)));
   b.append(mk('i', '', n === undefined ? '؟' : parts(n).d), a, z); b.setAttribute('aria-label', list(`عدّل ${x.name}`, riyal(x.amount), n === undefined ? 'ما له يوم' : say(n))); b.onclick = () => edit(x.id); li.append(b);
   if (n !== undefined && !x.auto && (open || paid[key(x, n)] !== undefined)) { const t = mk('button', 'tick'); t.setAttribute('role', 'checkbox'); t.setAttribute('aria-checked', !open); t.setAttribute('aria-label', `${did(x)}: ${x.name}، ${short(n)}`); t.onclick = () => toggle(x, n); li.append(t); }
-  else if (x.auto && open) { const s = mk('span', 'auto'); s.innerHTML = SYNC; s.title = 'ينخصم لحاله'; li.append(s); }
+  else if (x.auto && open) { const s = mk('span', 'auto'); s.append($('#auto').content.cloneNode(true)); s.title = 'ينخصم لحاله'; li.append(s); }
   return li;
 }
 function toggle(x, n) { const k = key(x, n), on = S.paid[k] === undefined; if (on) S.paid[k] = today; else delete S.paid[k]; for (const [q] of Object.entries(S.paid)) if (+q.split('|')[1] < today - 800) delete S.paid[q]; change(); const g = x.last ? progress(x, today, S.paid) : null;
@@ -117,19 +117,31 @@ async function sync() {
   if (S.push) try { const s = await Push.subscription(true); if (!s) S.push = Push.state() !== 'denied' && S.push; else { const L = plan(S.items, S.paid, S.hour), h = await mark(s.endpoint + JSON.stringify(L)); if (h !== S.sent || Date.now() - S.sentAt > 7 * 864e5) { await Push.upload(s, L); S.sent = h; S.sentAt = Date.now(); save(); } } } catch { bad = true; }
   fail = bad; busy = false; if (again) { again = false; return sync(); } tip(); if ($('#opts').open) status();
 }
-// تعديلات كلود: تنطبق على القائمة، ويقدر يتراجع عنها
+// تعديلات الأداة المربوطة: تنطبق على القائمة، وتبقى نسخة قبلها عشان يرجع لها متى ما بغى
 async function pull() {
   const L = S.link, s = S.push ? await Push.subscription(true).catch(() => null) : null, sub = s && Push.keys(s), old = structuredClone({ items: S.items, paid: S.paid }), tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const names = await Link.exchange(S, L, () => ({ items: S.items, paid: Object.fromEntries(Object.entries(S.paid).filter(([k]) => +k.split('|')[1] > today - 400)), hour: S.hour, tz, sub }), mark); save(); if ($('#bot').open) bot();
-  if (names.length) { draw(); tell(`كلود حدّث قائمتك: ${names.slice(0, 3).join('، ')}${names.length > 3 ? '…' : ''}`, () => { Object.assign(S, old); change(); }); }
+  const names = await Link.exchange(S, L, () => ({ items: S.items, paid: Object.fromEntries(Object.entries(S.paid).filter(([k]) => +k.split('|')[1] > today - 400)), hour: S.hour, tz, sub }), mark);
+  if (names.length) S.back = { ...old, at: Date.now() }; save(); if ($('#bot').open) bot(); if (names.length) { draw(); tell(`أداتك حدّثت: ${names.slice(0, 3).join('، ')}${names.length > 3 ? '…' : ''}`, undoBot); }
 }
-function bot() {
-  const L = S.link; $('#bl').hidden = !L; $('#bm').hidden = !!L; $('#bw').hidden = false; $('#bw').textContent = !L ? 'عشان يقدر كلود يشوف قائمتك، تنحفظ منها نسخة مشفّرة بالسيرفر ومفتاحها داخل رابطك أنت. وتنمسح إذا فصلته.' : `${L.used ? `آخر مرة استخدمه كلود ${say(here(new Date(L.used)))}. ` : ''}اللي معه الرابط يشوف قائمتك ويعدلها، فلا ترسله لأحد.`; if (L) $('#ba').href = Link.adder(L.t); else $('#ba').removeAttribute('href');
+function undoBot() { if (!S.back) return; Object.assign(S, { items: S.back.items, paid: S.back.paid, back: null }); change(); }
+function bot(t) {
+  const L = S.link, w = $('#bw'); $('#bl').hidden = !L; $('#bm').hidden = !!L; $('#bu').hidden = !S.back; if (S.back) $('#bu').textContent = `تراجع عن آخر تعديل منها (${short(here(new Date(S.back.at)))})`; if (L) $('#ba').href = Link.adder(L.t); else $('#ba').removeAttribute('href');
+  w.textContent = t ?? (L ? `${L.used ? `آخر مرة انستخدم ${say(here(new Date(L.used)))}. ` : ''}الأداة اللي تربطها تشوف قائمتك وتعدلها، ومثلها أي أحد معه الرابط، فلا ترسله لأحد.` : 'الرابط لك أنت لحالك. تنحفظ من قائمتك نسخة مشفّرة بالسيرفر، ومفتاحها داخل رابطك، وتنمسح إذا فصلته.');
 }
 $('#ai').onclick = () => { $('#bm').disabled = false; bot(); show($('#bot')); };
-$('#bm').onclick = async () => { $('#bm').disabled = true; S.link = { t: Link.newToken(), ack: 0, h: '', used: 0 }; try { await pull(); } catch { S.link = null; save(); bot(); $('#bm').disabled = false; return note('ما قدرنا نجهّزه الحين. تأكد من النت وجرب مرة ثانية.'); } bot(); };
-$('#bc').onclick = () => copy(Link.address(S.link.t), 'انتسخ. الصقه بكلود، ولا ترسله لأحد.');
-$('#bx').onclick = async () => { const t = S.link.t; try { await Link.close(t); } catch { return note('ما قدرنا نفصله الحين. تأكد من النت وجرب مرة ثانية.'); } S.link = null; save(); bot(); $('#bm').disabled = false; note('انفصل، وانمسحت النسخة من السيرفر.'); };
+$('#bm').onclick = async () => { $('#bm').disabled = true; S.link = { t: Link.newToken(), ack: 0, h: '', used: 0 }; try { await pull(); } catch { S.link = null; save(); $('#bm').disabled = false; return bot('ما قدرنا نجهّزه الحين. تأكد من النت وجرب مرة ثانية.'); } bot(); };
+$('#bc').onclick = async () => bot(await clip(Link.address(S.link.t)) ? 'انتسخ. الصقه بأداتك، ولا ترسله لأحد.' : 'ما قدرنا ننسخ من هالمتصفح.');
+$('#bx').onclick = async () => { const t = S.link.t; try { await Link.close(t); } catch { return bot('ما قدرنا نفصله الحين. تأكد من النت وجرب مرة ثانية.'); } S.link = null; save(); $('#bm').disabled = false; bot('انفصل، وانمسحت النسخة من السيرفر.'); };
+$('#bu').onclick = () => { undoBot(); bot('رجعت قائمتك مثل ما كانت قبل آخر تعديل.'); };
+// أداة بدون موصلات: ننسخ لها الشرح، ونقرأ ردها هنا بنفس الفحص
+$('#bp').onclick = async () => bot(await clip(guideText(today)) ? 'انتسخ الشرح. الصقه بأداتك واكتب بعده وش عليك، ثم انسخ ردها وارجع هنا.' : 'ما قدرنا ننسخ من هالمتصفح.');
+$('#bq').onclick = async () => { $('#bot').close(); $('#rt').value = ''; $('#rw').textContent = ''; show($('#reply')); try { const t = await navigator.clipboard.readText(); if (answer(t)) $('#rt').value = t; } catch { /* ما سمح بالقراءة: يلصقه بنفسه */ } };
+$('#rg').onclick = () => {
+  const L = answer($('#rt').value), old = structuredClone({ items: S.items, paid: S.paid }), yes = [], no = []; if (!L) { $('#rw').textContent = 'ما لقينا قائمة بالرد. انسخه كامل مع مربع الكود، أو قل للأداة: رجّع JSON بس.'; return; }
+  for (const a of L) { const x = shape(a, null, S, today, nid()); if (typeof x === 'string') no.push(`«${String(a?.name ?? '').slice(0, 30)}»: ${x}`); else if (S.items.length < 200) { S.items.push(x); yes.push(x.name); } }
+  if (!yes.length) { $('#rw').textContent = no.length ? `ما انضاف شي. ${no.slice(0, 3).join('، ')}.` : 'القائمة اللي بالرد فاضية.'; return; }
+  $('#reply').close(); change(); tell(`انضاف ${cnt(yes.length, 'شي واحد', 'شيئين', 'أشياء', 'شي')}${no.length ? `، وما انضاف ${no[0]}` : ''}`, () => { Object.assign(S, old); change(); });
+};
 async function enable() {
   let bad = ''; try { const s = await Push.subscribe(); if (!s) bad = 'ما انسمح للتنبيهات. تقدر تفتحها من إعدادات الجوال.'; else { S.push = true; S.quiet = false; S.sent = ''; save(); await sync(); if (fail) bad = 'انفتحت، بس ما وصلنا لسيرفر التنبيهات. نحاول إذا رجع النت.'; } }
   catch { bad = 'ما قدرنا نشغّلها الحين. تأكد من النت وجرب مرة ثانية.'; } draw(); status(); if (bad) note(bad); else if (!$('#opts').open) tell('تمام، يجيك إشعار قبل كل موعد.');
@@ -154,7 +166,8 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt = e; t
 
 // ————— النسخة الاحتياطية
 const HEAD = 'iltizam1:', packed = () => HEAD + b64(new TextEncoder().encode(JSON.stringify({ items: S.items, paid: S.paid, hour: S.hour }))); let wipe = 0;
-async function copy(t, ok) { try { await navigator.clipboard.writeText(t); } catch { const a = mk('textarea'); a.value = t; a.className = 'soft'; (document.querySelector('dialog[open]') ?? document.body).append(a); a.select(); const done = document.execCommand('copy'); a.remove(); if (!done) return note('ما قدرنا ننسخ من هالمتصفح.'); } note(ok); }
+async function clip(t) { try { await navigator.clipboard.writeText(t); return true; } catch { const a = mk('textarea'); a.value = t; a.className = 'soft'; (document.querySelector('dialog[open]') ?? document.body).append(a); a.select(); const done = document.execCommand('copy'); a.remove(); return done; } }
+const copy = async (t, ok) => note(await clip(t) ? ok : 'ما قدرنا ننسخ من هالمتصفح.');
 const backup = () => copy(packed(), 'انتسخت. احفظها بالملاحظات، أو الصقها بالتطبيق الجديد.'); $('#hc').onclick = () => copy(packed(), 'انتسخت. افتح التطبيق من شاشتك واضغط «عندك نسخة؟ الصقها».'); $('#bk').onclick = () => { $('#opts').close(); backup(); };
 $('#tx').onclick = () => { $('#opts').close(); copy(S.items.map(x => { const c = x.first ? current(x, today, S.paid) : null; return list(x.name, x.type, riyal(x.amount), EVERY[x.every], c && `الجاي ${iso(c.day)}`, x.last && `آخرها ${x.last}`, x.auto && 'ينخصم لحاله'); }).join('\n') || 'القائمة فاضية', 'انتسخت القائمة كنص.'); };
 $('#rs').onclick = () => { $('#opts').close(); $('#bt').value = ''; $('#bs').textContent = S.items.length ? 'النسخة تحل محل قائمتك الحالية.' : ''; show($('#back')); };
@@ -166,5 +179,5 @@ $('#wp').onclick = () => { if (!wipe) { wipe = 1; $('#wp').textContent = 'متأ
 const tick = () => { const n = here(); if (n !== today) { const p = parts(today); if (view.y === p.y && view.m === p.m) view = parts(n); today = n; draw(); later(); } }; setInterval(() => { tick(); if (S.link && !document.hidden) sync(); }, 6e4); document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); draw(); later(100); } });
 addEventListener('storage', e => { if (e.key === KEY) { try { Object.assign(S, load(JSON.parse(e.newValue))); } catch { return; } draw(); } });
 // نزلت نسخة جديدة والتطبيق مفتوح: نفتحها على طول، إلا إذا كان يكتب شي
-if ('serviceWorker' in navigator) { if (navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', () => { if (!document.querySelector('dialog[open]')) location.reload(); }, { once: true }); navigator.serviceWorker.register('sw.js').catch(() => {}); }
-paint(); later(100);
+if ('serviceWorker' in navigator && !window.__moved) { if (navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', () => { if (!document.querySelector('dialog[open]')) location.reload(); }, { once: true }); const T = window.trustedTypes?.createPolicy('iltizam', { createScriptURL: s => s === 'sw.js' ? s : '' }); navigator.serviceWorker.register(T ? T.createScriptURL('sw.js') : 'sw.js').catch(() => {}); }
+if (!window.__moved) { paint(); later(100); }

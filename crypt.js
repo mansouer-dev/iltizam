@@ -15,7 +15,7 @@ export async function seal(p256dh, auth, text) {
   return b64(join(salt, Uint8Array.of(0, 0, 16, 0, me.length), me, body));
 }
 
-// رابط كلود: 32 بايت عشوائية يولدها الجوال. رقم الصندوق بالسيرفر ومفتاح القائمة ينحسبون منه، والسيرفر ما يحفظه
+// رابط الربط: 32 بايت عشوائية يولدها الجوال. رقم الصندوق بالسيرفر ومفتاح القائمة ينحسبون منه، والسيرفر ما يحفظه
 export const newToken = () => b64(crypto.getRandomValues(new Uint8Array(32))), boxOf = async t => b64(new Uint8Array(await crypto.subtle.digest('SHA-256', enc('iltizam box ' + t))));
 const keyOf = async t => crypto.subtle.importKey('raw', await hkdf(new Uint8Array(0), un64(t), enc('iltizam list'), 32), 'AES-GCM', false, ['encrypt', 'decrypt']);
 export const lock = async (t, o) => { const iv = crypto.getRandomValues(new Uint8Array(12)); return b64(join(iv, new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await keyOf(t), enc(JSON.stringify(o)))))); };
