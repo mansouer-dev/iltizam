@@ -1,11 +1,13 @@
-// سيرفر «التزاماتي» على Cloudflare، وله شغلتين:
+// سيرفر «التزاماتي» على Cloudflare، وله ثلاث شغلات:
 // 1) التنبيهات: يستلم من الجوال «متى» مع نص مشفّر، ويرسله بوقته. ما يقدر يقرأ النص، ومفتاحه داخل الجوال.
 // 2) ربط أدوات الذكاء، لمن يربطها بس: نسخة من القائمة مشفّرة بمفتاح داخل رابط صاحبها. الرابط ما ينحفظ هنا، فما تنفتح إلا لحظة ما تطلبها أداته.
+// 3) تقويم الجوال، لمن يطلبه بس: رابط للعرض، بنفس التشفير ومفتاح لحاله.
 import { DurableObject } from 'cloudflare:workers';
-import { b64, boxOf, lock, seal, un64, unlock } from '../crypt.js';
+import { b64, boxOf, calOf, lock, proofOf, seal, un64, unlock } from '../crypt.js';
 import { zone } from '../dues.js';
 import { read } from '../list.js';
 import { plan } from '../remind.js';
+import { calendar } from './ics.js';
 import { GUIDE, TOOLS, run } from './tools.js';
 const PAGE = 'https://iltizam.supermansouer.workers.dev/';
 const PUSH = /^(web\.push\.apple\.com|fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|[a-z0-9-]+\.notify\.windows\.com)$/;   // خدمات التنبيه المعروفة بس، عشان ما يصير وسيط لأي موقع
@@ -20,18 +22,28 @@ const SAFE = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff',
 export default {
   async fetch(req, env) {
     const u = new URL(req.url), o = req.headers.get('Origin'), say = (b, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...SAFE, 'content-type': 'application/json' } });
+    // المفاتيح داخل الروابط، فما نرد على شي ماشي بدون تشفير
+    if (u.protocol !== 'https:') return req.method === 'GET' || req.method === 'HEAD' ? new Response(null, { status: 301, headers: { ...SAFE, location: `https://${u.host}${u.pathname}${u.search}` } }) : new Response('HTTPS only', { status: 403, headers: SAFE });
     const bot = /^\/mcp(?:\/([\w-]{43}))?$/.exec(u.pathname); if (bot) return mcp(req, env, bot[1]);
+    const cal = /^\/cal\/([\w-]{43})\.ics$/.exec(u.pathname); if (cal) {
+      if (req.method !== 'GET' && req.method !== 'HEAD') return new Response(null, { status: 405, headers: { ...SAFE, allow: 'GET, HEAD' } }); const r = await env.CALS.get(env.CALS.idFromName(await calOf(cal[1])), { locationHint: 'me' }).text(cal[1]);
+      return typeof r === 'number' ? new Response(null, { status: r, headers: { ...SAFE, ...(r === 429 && { 'retry-after': '60' }) } }) : new Response(req.method === 'HEAD' ? null : r, { headers: { ...SAFE, 'content-type': 'text/calendar; charset=utf-8', 'content-disposition': 'inline; filename="iltizam.ics"', 'x-robots-tag': 'noindex' } });
+    }
     // الصفحة تنزل من نفس العنوان، فأي طلب من موقع ثاني مرفوض
     if (req.method !== 'POST' && u.pathname !== '/key') return new Response('Not found', { status: 404, headers: SAFE }); if (o ? o !== u.origin : req.method === 'POST') return new Response('Forbidden', { status: 403, headers: SAFE });
     const ip = req.headers.get('CF-Connecting-IP'); if (ip && slow(ip)) return say({ error: 'slow' }, 429);
     if (req.method === 'GET' && u.pathname === '/key') return say({ key: await env.KEYS.get(env.KEYS.idFromName('vapid')).open() });
-    if (req.method !== 'POST' || !['/plan', '/test', '/stop', '/link', '/unlink'].includes(u.pathname)) return say({ error: 'not found' }, 404);
+    if (req.method !== 'POST' || !['/plan', '/test', '/stop', '/link', '/unlink', '/cal', '/uncal'].includes(u.pathname)) return say({ error: 'not found' }, 404);
     if (+(req.headers.get('content-length') || 0) > BIG) return say({ error: 'big' }, 413);
     const text = await req.text(); if (text.length > BIG) return say({ error: 'big' }, 413);
     let d; try { d = JSON.parse(text); } catch { return say({ error: 'json' }, 400); }
     if (u.pathname === '/link' || u.pathname === '/unlink') {
       if (typeof d?.id !== 'string' || !/^[\w-]{43}$/.test(d.id)) return say({ error: 'id' }, 400); const link = env.LINKS.get(env.LINKS.idFromName(d.id), { locationHint: 'me' }); if (u.pathname === '/unlink') { await link.drop(); return say({ ok: true }); }
       if (!(d.d === null || (typeof d.d === 'string' && d.d.length <= LIST && /^[\w-]+$/.test(d.d))) || !Number.isInteger(d.ack) || d.ack < 0) return say({ error: 'list' }, 400); return say(await link.sync(d.d, d.ack));
+    }
+    if (u.pathname === '/cal' || u.pathname === '/uncal') {
+      if (![d?.id, d?.w].every(x => typeof x === 'string' && /^[\w-]{43}$/.test(x))) return say({ error: 'id' }, 400); const box = env.CALS.get(env.CALS.idFromName(d.id), { locationHint: 'me' }), w = await proofOf(d.w);
+      if (u.pathname === '/cal' && !(typeof d.d === 'string' && d.d.length <= LIST && /^[\w-]+$/.test(d.d))) return say({ error: 'list' }, 400); return await (u.pathname === '/cal' ? box.put(d.d, w) : box.drop(w)) ? say({ ok: true }) : say({ error: 'owner' }, 403);
     }
     const e = endpoint(d?.e); if (!e) return say({ error: 'endpoint' }, 400);
     const box = env.BOXES.get(env.BOXES.idFromName(e), { locationHint: 'me' }), now = Date.now();
@@ -83,17 +95,33 @@ export class Link extends DurableObject {
   call(t, name, args) { return this.one(async () => {
     const s = this.ctx.storage, now = Date.now(), m = Math.floor(now / 6e4); this.hits = this.hits[0] === m ? [m, this.hits[1] + 1] : [m, 1]; if (this.hits[1] > 60) return { text: 'طلبات كثيرة. جرب بعد دقيقة.', error: true };
     const g = await s.get(['d', 'ops', 'n', 'used']); if (!g.get('d')) return { text: 'الرابط مقفول. من التطبيق جهّز رابط جديد وأضفه من جديد.', error: true };
-    let S; try { const o = await unlock(t, g.get('d')); S = { ...read(o), hour: Number.isInteger(o.hour) && o.hour >= 0 && o.hour < 24 ? o.hour : 10, tz: o.tz, sub: o.sub && endpoint(o.sub.e) ? o.sub : null }; } catch { return { text: 'ما قدرنا نفتح القائمة. افتح التطبيق مرة وجرب ثانية.', error: true }; }
+    let S; try { const o = await unlock(t, g.get('d')); S = { ...read(o), hour: Number.isInteger(o.hour) && o.hour >= 0 && o.hour < 24 ? o.hour : 10, tz: o.tz, sub: o.sub && endpoint(o.sub.e) ? o.sub : null, cal: o.cal && [o.cal.t, o.cal.w].every(x => /^[\w-]{43}$/.test(x)) ? o.cal : null }; } catch { return { text: 'ما قدرنا نفتح القائمة. افتح التطبيق مرة وجرب ثانية.', error: true }; }
     let Z; try { Z = zone(S.tz); } catch { Z = zone('Asia/Riyadh'); } const ops = g.get('ops') || []; if (ops.length > 300) return { text: 'فيه تعديلات كثيرة تنتظر. افتح التطبيق أول عشان يستلمها.', error: true };
     const r = run(name, args, S, Z.today(now)); if (!g.get('used')) await s.setAlarm(now + 400 * 864e5);
-    if (r.ops.length) { let n = g.get('n') || 0; for (const op of r.ops) ops.push([++n, await lock(t, op)]); await s.put({ d: await lock(t, { ...S }), ops, n, used: now }); if (S.sub) await this.remind(S, now, Z); } else await s.put('used', now);
+    if (r.ops.length) { let n = g.get('n') || 0; for (const op of r.ops) ops.push([++n, await lock(t, op)]); await s.put({ d: await lock(t, { ...S }), ops, n, used: now }); if (S.sub) await this.remind(S, now, Z); if (S.cal) await this.show(S); } else await s.put('used', now);
     return { text: r.text, error: !!r.error, data: r.data };
   }); }
+  // وتقويم الجوال يتعدل على طول بعد
+  async show(S) { try { const { t, w, m } = S.cal; await this.env.CALS.get(this.env.CALS.idFromName(await calOf(t)), { locationHint: 'me' }).put(await lock(t, { items: S.items, paid: S.paid, tz: S.tz, money: m !== false }), await proofOf(w), true); } catch { /* التطبيق يرفعه أول ما ينفتح */ } }
   // التنبيهات تتجدول على طول، بدون ما ينتظر التطبيق ينفتح
   async remind(S, now, Z) {
     const e = endpoint(S.sub.e), [p, a] = [S.sub.p, S.sub.a].map(String);
     try { const m = await Promise.all(plan(S.items, S.paid, S.hour, now, Z).map(async x => [x.at, await seal(un64(p), un64(a), JSON.stringify({ t: x.t, b: x.b, n: x.n }))])); await this.env.BOXES.get(this.env.BOXES.idFromName(e), { locationHint: 'me' }).plan(e, m); } catch { /* مفتاح الجوال تغير: التطبيق يرسل خطته أول ما ينفتح */ }
   }
+}
+
+// تقويم لكل واحد طلبه. النص مشفّر، ومفتاحه داخل رابط التقويم، فما ينفتح إلا لحظة ما يطلبه الجوال. والتعديل والمسح بسر صاحبه بس
+export class Cal extends DurableObject {
+  constructor(ctx, env) { super(ctx, env); this.hits = [0, 0]; }
+  // only: يعدّل اللي موجود بس، فالمفصول ما يرجع
+  async put(d, w, only) { const s = this.ctx.storage, g = await s.get(['w', 'seen']), own = g.get('w'), now = Date.now(); if (own ? own !== w : only) return false; await s.put({ d, w, at: now }); await s.setAlarm(now + (g.get('seen') ? 400 : 14) * 864e5); return true; }
+  async drop(w) { const own = await this.ctx.storage.get('w'); if (own && own !== w) return false; await this.alarm(); return true; }
+  async text(t) {
+    const s = this.ctx.storage, now = Date.now(), m = Math.floor(now / 6e4); this.hits = this.hits[0] === m ? [m, this.hits[1] + 1] : [m, 1]; if (this.hits[1] > 30) return 429; const g = await s.get(['d', 'at', 'seen']); if (!g.get('d')) return 404;
+    let o; try { o = await unlock(t, g.get('d')); } catch { /* مو مفتاحه */ } if (!o || typeof o !== 'object') return 404; let Z; try { Z = zone(o.tz); } catch { Z = zone('Asia/Riyadh'); } if (!(now - g.get('seen') < 864e5)) { await s.put('seen', now); await s.setAlarm(now + 400 * 864e5); } return calendar(read(o), Z.today(now), o.money !== false, g.get('at'));
+  }
+  // ما انضاف لأي تقويم خلال أسبوعين، أو ما انفتح من سنة: ينمسح
+  async alarm() { await this.ctx.storage.deleteAlarm(); await this.ctx.storage.deleteAll(); }
 }
 
 // لكل جوال صندوق لحاله، وينمسح إذا خلصت رسائله أو قفل التنبيه
