@@ -5,7 +5,7 @@
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
   "preview_urls": false,
-  "durable_objects": { "bindings": [{ "name": "BOXES", "class_name": "Box" }, { "name": "KEYS", "class_name": "Keys" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Box", "Keys"] }],
+  "durable_objects": { "bindings": [{ "name": "BOXES", "class_name": "Box" }, { "name": "KEYS", "class_name": "Keys" }, { "name": "LINKS", "class_name": "Link" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Box", "Keys"] }, { "tag": "v2", "new_sqlite_classes": ["Link"] }],
   "observability": { "enabled": false }
 }
