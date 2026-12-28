@@ -16,7 +16,10 @@ export async function seal(p256dh, auth, text) {
 }
 
 // رابط الربط: 32 بايت عشوائية يولدها الجوال. رقم الصندوق بالسيرفر ومفتاح القائمة ينحسبون منه، والسيرفر ما يحفظه
-export const newToken = () => b64(crypto.getRandomValues(new Uint8Array(32))), boxOf = async t => b64(new Uint8Array(await crypto.subtle.digest('SHA-256', enc('iltizam box ' + t))));
+const print = async s => b64(new Uint8Array(await crypto.subtle.digest('SHA-256', enc(s))));
+export const newToken = () => b64(crypto.getRandomValues(new Uint8Array(32))), boxOf = t => print('iltizam box ' + t);
+// التقويم له مفتاح لحاله، وسر ثاني للتعديل. فاللي معه رابط التقويم يقرا بس
+export const calOf = t => print('iltizam cal ' + t), proofOf = w => print('iltizam cal key ' + w);
 const keyOf = async t => crypto.subtle.importKey('raw', await hkdf(new Uint8Array(0), un64(t), enc('iltizam list'), 32), 'AES-GCM', false, ['encrypt', 'decrypt']);
 export const lock = async (t, o) => { const iv = crypto.getRandomValues(new Uint8Array(12)); return b64(join(iv, new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await keyOf(t), enc(JSON.stringify(o)))))); };
 export const unlock = async (t, s) => { const b = un64(s); return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, await keyOf(t), b.slice(12)))); };
