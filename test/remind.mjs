@@ -1,0 +1,15 @@
+import assert from 'node:assert'; import * as D from '../dues.js'; import { plan } from '../remind.js';
+process.env.TZ = 'Asia/Riyadh'; const now = new Date(2026, 11, 28, 20, 0).getTime(), S = (o) => ({ auto: true, type: '', every: 'm1', last: '', since: '2026-12-28', before: 1, ...o });
+const items = [S({ id: 'a', name: 'أفلام', type: 'اشتراك', amount: 45, first: '2026-12-30' }), S({ id: 'b', name: 'الجوال', amount: 103.5, auto: false, first: '2026-12-31', before: 3 }), S({ id: 'c', name: 'جزمة', type: 'دين', amount: 125, auto: false, first: '2026-12-28', last: '2027-03-28', since: '2026-12-29', before: 1 }), S({ id: 'd', name: 'مباريات', amount: 30, first: '2026-12-30' }), S({ id: 'e', name: 'بدون يوم', amount: 9, first: '' }), S({ id: 'f', name: 'بدون تذكير', amount: 9, first: '2026-12-30', before: -1 }), S({ id: 'g', name: 'تأمين السيارة', amount: 2300, auto: false, every: 'y1', first: '2027-03-14', before: 7 }), S({ id: 'h', name: 'تجديد الاستمارة', type: 'موعد', amount: 0, auto: false, every: 'once', first: '2027-01-10' }), S({ id: 'i', name: 'حفلة', amount: 0, auto: false, every: 'once', first: '2027-01-10', before: 0 })];
+const L = plan(items, {}, 10, now), at = t => new Date(t).toLocaleString('sv-SE', { timeZone: 'Asia/Riyadh' }).slice(0, 16); L.slice(0, 9).forEach(m => console.log(at(m.at), '|', m.t, '|', m.b, '|', m.n));
+assert(L.every((m, i) => m.at > now && (!i || m.at >= L[i - 1].at))); assert(new Set(L.map(m => m.at)).size === L.length); assert(L.length <= 150); assert(!JSON.stringify(L).includes('بدون'));
+assert.strictEqual(at(L[0].at), '2026-12-29 10:00'); assert(L[0].t === 'موعدين بكرة، 75 ريال'); assert(L.some(m => at(m.at) === '2026-12-31 10:00' && m.t === 'الجوال، 103.50 ريال اليوم'));
+assert(!L.some(m => at(m.at).startsWith('2026-12-28')), 'تذكير قبل 3 أيام من 31 كان الساعة 10 اليوم وفات'); assert(L.some(m => m.t === 'تأمين السيارة، 2,300 ريال بعد 7 أيام'));
+assert(L.some(m => m.b.startsWith('دين، الدفعة 2 من 4، ويبقى بعدها 250 ريال'))); assert(L.some(m => m.b === 'دين، الدفعة 4 من 4 وهي الأخيرة.'));
+const P = { [D.key({ id: 'b' }, D.num('2026-12-31'))]: D.num('2026-12-28') }; assert(!plan(items, P, 10, now).some(m => at(m.at) === '2026-12-31 10:00' && m.t.includes('الجوال')), 'اللي علّمت عليه ما يذكرك');
+assert.deepStrictEqual(plan([], {}, 10, now), []); assert(plan([S({ id: 'w', name: 'أسبوعي', amount: 1, every: 'w1', auto: false, first: '2026-12-28' })], {}, 10, now).length <= 150);
+// بدون مبلغ: النص ما يذكر ريال
+const one = L.find(m => at(m.at) === '2027-01-09 10:00'), two = L.find(m => at(m.at) === '2027-01-10 10:00'); assert.deepStrictEqual([one.t, one.b], ['تجديد الاستمارة بكرة', 'موعد، موعده يوم 10 يناير. إذا خلصته، علّم عليه.']); assert.deepStrictEqual([two.t, two.b, two.n], ['موعدين اليوم', 'تجديد الاستمارة، حفلة', 2]);
+// نفس الخطة إذا انحسبت بالسيرفر بمنطقة الجوال
+process.env.TZ = 'UTC'; assert.deepStrictEqual(plan(items, {}, 10, now, D.zone('Asia/Riyadh')), L); process.env.TZ = 'Asia/Riyadh';
+console.log('التذكيرات تمام:', L.length);
