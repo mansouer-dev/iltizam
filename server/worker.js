@@ -64,7 +64,7 @@ async function mcp(req, env, t) {
   if (q.method === 'server/discover' && modern) return await link.alive() ? ok({ supportedVersions: ALL, capabilities: { tools: {} }, _meta: { [META + 'serverInfo']: INFO }, instructions: GUIDE }, true) : closed();
   if (q.method === 'ping' && !modern) return ok({}); if (q.method === 'tools/list') return ok({ tools: TOOLS }, true);
   if (q.method !== 'tools/call') return fault(q.id, -32601, 'Method not found', modern ? 404 : 200); if (!TOOLS.some(x => x.name === P.name)) return fault(q.id, -32602, 'Unknown tool', modern ? 400 : 200);
-  const r = await link.call(t, P.name, P.arguments ?? {}); return ok({ content: [{ type: 'text', text: r.text }], isError: !!r.error });
+  const r = await link.call(t, P.name, P.arguments ?? {}); return ok({ content: [{ type: 'text', text: r.text }], ...(r.data && { structuredContent: r.data }), isError: !!r.error });
 }
 
 // رابط الربط لكل جوال. التطبيق هو الأصل: يستلم تعديلات الأداة بالترتيب، وإذا وصلته كلها يرفع نسخته الجديدة
@@ -87,7 +87,7 @@ export class Link extends DurableObject {
     let Z; try { Z = zone(S.tz); } catch { Z = zone('Asia/Riyadh'); } const ops = g.get('ops') || []; if (ops.length > 300) return { text: 'فيه تعديلات كثيرة تنتظر. افتح التطبيق أول عشان يستلمها.', error: true };
     const r = run(name, args, S, Z.today(now)); if (!g.get('used')) await s.setAlarm(now + 400 * 864e5);
     if (r.ops.length) { let n = g.get('n') || 0; for (const op of r.ops) ops.push([++n, await lock(t, op)]); await s.put({ d: await lock(t, { ...S }), ops, n, used: now }); if (S.sub) await this.remind(S, now, Z); } else await s.put('used', now);
-    return { text: r.text, error: !!r.error };
+    return { text: r.text, error: !!r.error, data: r.data };
   }); }
   // التنبيهات تتجدول على طول، بدون ما ينتظر التطبيق ينفتح
   async remind(S, now, Z) {

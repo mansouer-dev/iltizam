@@ -1,7 +1,7 @@
 // الأدوات اللي يشوفها كلود أو غيره عن طريق الموصل: وش التطبيق، ووش ينقدر يتسوى فيه. الشرح بالإنجليزي لأنه موجّه للنموذج، والردود بالعربي
 import { REPEAT, shape } from '../ask.js';
-import { EVERY, ahead, between, iso, isDue, key, next, num, parts, progress } from '../dues.js';
-import { act } from '../list.js';
+import { EVERY, LATE, ahead, at, between, iso, isDue, key, next, num, parts, progress } from '../dues.js';
+import { act, fix } from '../list.js';
 import { days, list, money, pays, riyal, wait } from '../remind.js';
 
 const WD = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
@@ -27,13 +27,23 @@ export const TOOLS = [
 
 const line = (x, S, T) => { const n = x.first ? ahead(x, T, S.paid) : undefined, g = x.last ? progress(x, T, S.paid) : null; return `${list(x.name, x.type, riyal(x.amount), EVERY[x.every], !x.first ? 'بدون تاريخ' : n === undefined ? 'خلص' : n < T ? `متأخر ${days(T - n)} (${iso(n)})` : `${WD[parts(n).w]} ${iso(n)} (${wait(n - T)})`, g?.left && g.n > 1 && `باقي ${pays(g.left, x)}`, x.auto && 'ينخصم لحاله')} [id: ${x.id}]`; };
 const bad = text => ({ text, error: true, ops: [] });
+// نفس القائمة كبيانات مرتبة، لأداة الشاشة الرئيسية أو أي تقويم: مواعيد كل عنصر لست شهور، واللي خلص منها بهالشهر
+const WORD = Object.fromEntries(Object.entries(REPEAT).map(([word, every]) => [every, word]));
+const sheet = (L, S, T, left) => {
+  const p = parts(T), a = at(p.y, p.m, 1), b = at(p.y, p.m + 1, 0), z = at(p.y, p.m + 6, 0);
+  return { today: iso(T), left_this_month: fix(left), notifications: !!S.sub, items: L.map(x => {
+    const all = x.first ? between(x, Math.min(a, T - LATE), z) : [], g = x.last ? progress(x, T, S.paid) : null, open = n => isDue(x, n, T, S.paid);
+    return { id: x.id, name: x.name, ...(x.type && { type: x.type }), ...(x.amount && { amount: x.amount }), repeat: WORD[x.every], auto_paid: x.auto, ...(g && { payments_left: g.left }), due: all.filter(open).map(iso), done: all.filter(n => n >= a && n <= b && !open(n)).map(iso) };
+  }) };
+};
 // ينفذ الأداة على نسخة من القائمة، ويرجع الرد والتعديلات اللي تنطبق على الجوال
 export function run(name, a, S, T) {
   const ops = [], put = op => { ops.push(op); return act(S, op); }, tail = S.sub ? '' : '\nالتنبيهات مقفلة بالتطبيق، فما يجيه إشعار لين يفعّلها من زر الجرس.', find = () => S.items.find(x => x.id === a.id), gone = bad('ما لقيت هالعنصر. اعرض القائمة وخذ رقمه منها.');
   if (!a || typeof a !== 'object' || Array.isArray(a)) return bad('المدخلات مو صحيحة.');
   if (name === 'list_items') {
     const p = parts(T), end = Date.UTC(p.y, p.m, 0) / 864e5, open = S.items.filter(x => x.first).flatMap(x => between(x, T - 7, end).filter(n => isDue(x, n, T, S.paid)).map(() => x.amount)).concat(S.items.filter(x => !x.first && x.every === 'm1').map(x => x.amount)), rank = x => { const n = x.first ? ahead(x, T, S.paid) : undefined; return n ?? 1e9; };
-    return { ops, text: S.items.length ? `اليوم ${WD[p.w]} ${iso(T)}. باقي عليه لين نهاية الشهر ${money(open.reduce((s, v) => s + v, 0))} ريال.\n${[...S.items].sort((x, y) => rank(x) - rank(y)).map(x => line(x, S, T)).join('\n')}${tail}` : `القائمة فاضية. اليوم ${WD[p.w]} ${iso(T)}.` };
+    const L = [...S.items].sort((x, y) => rank(x) - rank(y)), left = open.reduce((s, v) => s + v, 0);
+    return { ops, data: sheet(L, S, T, left), text: L.length ? `اليوم ${WD[p.w]} ${iso(T)}. باقي عليه لين نهاية الشهر ${money(left)} ريال.\n${L.map(x => line(x, S, T)).join('\n')}${tail}` : `القائمة فاضية. اليوم ${WD[p.w]} ${iso(T)}.` };
   }
   if (name === 'add_items') {
     const L = Array.isArray(a.items) ? a.items.slice(0, 30) : []; if (!L.length) return bad('ما فيه شي ينضاف.'); if (S.items.length + L.length > 200) return bad('القائمة وصلت حدها، 200 عنصر.');
