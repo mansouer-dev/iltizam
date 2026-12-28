@@ -165,5 +165,6 @@ $('#wp').onclick = () => { if (!wipe) { wipe = 1; $('#wp').textContent = 'متأ
 // ————— البداية، واليوم يتغير والتطبيق مفتوح
 const tick = () => { const n = here(); if (n !== today) { const p = parts(today); if (view.y === p.y && view.m === p.m) view = parts(n); today = n; draw(); later(); } }; setInterval(() => { tick(); if (S.link && !document.hidden) sync(); }, 6e4); document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); draw(); later(100); } });
 addEventListener('storage', e => { if (e.key === KEY) { try { Object.assign(S, load(JSON.parse(e.newValue))); } catch { return; } draw(); } });
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+// نزلت نسخة جديدة والتطبيق مفتوح: نفتحها على طول، إلا إذا كان يكتب شي
+if ('serviceWorker' in navigator) { if (navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', () => { if (!document.querySelector('dialog[open]')) location.reload(); }, { once: true }); navigator.serviceWorker.register('sw.js').catch(() => {}); }
 paint(); later(100);
