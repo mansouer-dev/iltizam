@@ -6,7 +6,7 @@
   "assets": { "directory": "./" },
   "workers_dev": true,
   "preview_urls": false,
-  "durable_objects": { "bindings": [{ "name": "BOXES", "class_name": "Box" }, { "name": "KEYS", "class_name": "Keys" }, { "name": "LINKS", "class_name": "Link" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Box", "Keys"] }, { "tag": "v2", "new_sqlite_classes": ["Link"] }],
+  "durable_objects": { "bindings": [{ "name": "BOXES", "class_name": "Box" }, { "name": "KEYS", "class_name": "Keys" }, { "name": "LINKS", "class_name": "Link" }, { "name": "CALS", "class_name": "Cal" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Box", "Keys"] }, { "tag": "v2", "new_sqlite_classes": ["Link"] }, { "tag": "v3", "new_sqlite_classes": ["Cal"] }],
   "observability": { "enabled": false }
 }

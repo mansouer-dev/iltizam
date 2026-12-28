@@ -29,7 +29,7 @@
   <section><div class="head"><h2 id="lt"></h2><button type="button" id="clear" hidden>كل الشهر</button></div><ul class="rows" id="list"></ul><p class="empty" id="empty" hidden></p><div id="start" hidden><button type="button" id="hc2">خل كلود أو أداتك تدخلها عنك</button><button type="button" id="hv">عندك نسخة؟ الصقها</button></div></section>
   <section id="parts" hidden><div class="head"><h2>اللي لها نهاية</h2><b id="pt"></b></div><ul class="plans" id="pl"></ul></section>
   <section id="cost" hidden><h2>كم تكلفك بالسنة</h2><ul class="costs" id="cl"></ul><p class="note" id="heavy" hidden></p></section>
-  <footer><p>مجاني وبدون تسجيل. قائمتك محفوظة بجوالك، ولا تطلع منه نسخة مشفّرة إلا إذا ربطت أداة ذكاء. وسيرفر التنبيهات يوصله وقت الإشعار ونص مشفّر ما يقدر يقراه، بدون اسم ولا مبلغ.</p><p>سواها <a href="https://x.com/mansouer_" rel="noopener" target="_blank">منصور</a>. <a href="https://mansouer-dev.github.io/">أدوات وألعاب ثانية</a>.</p></footer>
+  <footer><p>مجاني وبدون تسجيل. قائمتك محفوظة بجوالك، ولا تطلع منه نسخة مشفّرة إلا إذا ربطت أداة ذكاء أو تقويم جوالك. وسيرفر التنبيهات يوصله وقت الإشعار ونص مشفّر ما يقدر يقراه، بدون اسم ولا مبلغ.</p><p>سواها <a href="https://x.com/mansouer_" rel="noopener" target="_blank">منصور</a>. <a href="https://mansouer-dev.github.io/">أدوات وألعاب ثانية</a>.</p></footer>
 </main>
 <div class="bar"><div id="say" role="status" hidden></div><div class="acts"><button type="button" class="btn" id="add">أضف</button><button type="button" class="btn alt set" id="ai" aria-label="خل الذكاء يدخلها عنك"><svg viewBox="0 0 24 24"><path d="M4 5h16v11.500H10L5.500 20v-3.500H4Z"/><path d="M12 8v5.500m-2.750-2.750h5.500"/></svg></button><button type="button" class="btn alt set" id="set" aria-label="التنبيهات والإعدادات"><svg viewBox="0 0 24 24"><path d="M6 9.5a6 6 0 0 1 12 0c0 5 2 6 2 7H4c0-1 2-2 2-7Z"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg></button></div></div>
 
@@ -49,6 +49,7 @@
 <dialog id="opts" aria-labelledby="oh"><div class="stack">
   <h2 id="oh">التنبيهات</h2><p id="ps" role="status"></p><div class="end" id="pb"></div>
   <label>وقت التنبيه<select id="hr"></select></label>
+  <h2>أداة على شاشتك الرئيسية</h2><p class="soft">أقرب مواعيدك قدامك بدون ما تفتح التطبيق.</p><div class="end"><button type="button" class="btn alt" id="kb">جهّز الأداة</button></div>
   <h2>قائمتك</h2><p class="soft">محفوظة بهالجهاز بس. خذ نسخة قبل ما تغيّر جوالك أو تمسح التطبيق.</p>
   <div class="chips"><button type="button" id="bk">انسخ نسخة</button><button type="button" id="rs">استرجع نسخة</button><button type="button" id="tx">انسخها كنص</button><button type="button" id="wp" class="bad">امسح كل شي</button></div>
   <div class="end"><button type="button" class="btn alt" data-close>تمام</button></div>
@@ -61,6 +62,17 @@
     <div class="stack" id="bl" hidden><div class="end"><a class="btn" id="ba" target="_blank" rel="noopener noreferrer">أضفه لكلود</a><button type="button" class="btn alt" id="bc">انسخ الرابط</button><button type="button" class="btn alt bad" id="bx">افصله</button></div><p class="soft">بأداة غير كلود: أضف موصل جديد (MCP)، والصق الرابط، واختر بدون تسجيل دخول. وكلود نفس الشي إذا ما فتح معك: الإعدادات، ثم Connectors، ثم Add custom connector.</p><button type="button" class="btn alt" id="bu" hidden></button></div>
     <p class="tell" id="bw" role="status"></p></section>
   <section class="way"><h3>أداة ما تدعمها؟</h3><p class="soft">تنسخ لها الشرح وتكتب بعده وش عليك، وتلصق ردها هنا. بدون ربط ولا سيرفر.</p><div class="end"><button type="button" class="btn alt" id="bp">انسخ الشرح</button><button type="button" class="btn alt" id="bq">الصق ردها</button></div></section>
+  <div class="end"><button type="button" class="btn alt" data-close>تمام</button></div></div></dialog>
+
+<dialog id="cald" aria-labelledby="kh"><div class="stack"><h2 id="kh">أداة على شاشتك الرئيسية</h2>
+  <p>مواعيدك تنزل بتقويم جوالك، وأداة التقويم الجاهزة تعرضها على شاشتك. بدون أي تطبيق ثاني.</p>
+  <button type="button" class="btn" id="kn">جهّزها</button>
+  <div class="stack" id="ky" hidden><ol class="steps"><li><b>1</b><span id="k1"></span></li><li><b>2</b><span id="k2"></span></li></ol>
+    <a class="btn" id="ka" target="_blank" rel="noopener noreferrer"></a>
+    <label class="check"><input type="checkbox" id="km"><span>اكتب المبالغ مع المواعيد</span></label>
+    <div class="end"><button type="button" class="btn alt" id="kc">انسخ الرابط</button><button type="button" class="btn alt bad" id="kx">افصلها</button></div></div>
+  <p class="tell" id="kw" role="status"></p>
+  <p class="soft">عندك كلود باشتراك؟ اربطه من زر المحادثة، وقل له من جوالك: «سو لي أداة للشاشة الرئيسية من التزاماتي».</p>
   <div class="end"><button type="button" class="btn alt" data-close>تمام</button></div></div></dialog>
 
 <dialog id="reply" aria-labelledby="rh"><div class="stack"><h2 id="rh">الصق رد الأداة</h2><label>الرد كامل<textarea id="rt" rows="6" autocomplete="off" spellcheck="false" dir="auto"></textarea></label><p class="tell" id="rw" role="status"></p><div class="end"><button type="button" class="btn" id="rg">أضفها</button><button type="button" class="btn alt" data-close>إلغاء</button></div></div></dialog>

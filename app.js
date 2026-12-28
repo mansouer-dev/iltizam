@@ -4,19 +4,20 @@ import { item, read, day, before, fix } from './list.js';
 import { plan, cnt, days, wait, money, riyal, pays, list } from './remind.js';
 import * as Push from './push.js';
 import * as Link from './link.js';
+import * as Cal from './cal.js';
 import { answer, prompt as guideText, shape } from './ask.js';
 import { b64, un64 } from './crypt.js';
 
 const $ = s => document.querySelector(s), mk = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; if (t === 'button') e.type = 'button'; return e; };
 const WD = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'], MO = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 const sum = L => fix(L.reduce((n, x) => n + x, 0)), nid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7), say = (n, y) => { const p = parts(n); return `${WD[p.w]} ${p.d} ${MO[p.m - 1]}${y ? ` ${p.y}` : ''}`; }, short = n => `${parts(n).d} ${MO[parts(n).m - 1]}`, clock = h => `${h % 12 || 12} ${h < 12 ? 'الصبح' : h < 15 ? 'الظهر' : h < 18 ? 'العصر' : 'المساء'}`;
-const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const android = /Android/.test(navigator.userAgent), ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 
 // ————— المحفوظ: أي شي ينقرأ ينفحص قبل ما ينعرض
-const KEY = 'iltizam', load = o => ({ ...read(o), hour: Number.isInteger(o?.hour) && o.hour >= 6 && o.hour <= 23 ? o.hour : 10, before: before(o?.before), push: o?.push === true, quiet: o?.quiet === true, sent: typeof o?.sent === 'string' ? o.sent.slice(0, 80) : '', sentAt: +o?.sentAt || 0, link: /^[\w-]{43}$/.test(o?.link?.t) ? { t: o.link.t, ack: Number.isInteger(o.link.ack) ? o.link.ack : 0, h: typeof o.link.h === 'string' ? o.link.h.slice(0, 80) : '', used: +o.link.used || 0 } : null, back: o?.back && Array.isArray(o.back.items) ? { ...read(o.back), at: +o.back.at || 0 } : null });
+const KEY = 'iltizam', load = o => ({ ...read(o), hour: Number.isInteger(o?.hour) && o.hour >= 6 && o.hour <= 23 ? o.hour : 10, before: before(o?.before), push: o?.push === true, quiet: o?.quiet === true, sent: typeof o?.sent === 'string' ? o.sent.slice(0, 80) : '', sentAt: +o?.sentAt || 0, link: /^[\w-]{43}$/.test(o?.link?.t) ? { t: o.link.t, ack: Number.isInteger(o.link.ack) ? o.link.ack : 0, h: typeof o.link.h === 'string' ? o.link.h.slice(0, 80) : '', used: +o.link.used || 0 } : null, cal: [o?.cal?.t, o?.cal?.w].every(x => typeof x === 'string' && /^[\w-]{43}$/.test(x)) ? { t: o.cal.t, w: o.cal.w, m: o.cal.m !== false, h: typeof o.cal.h === 'string' ? o.cal.h.slice(0, 80) : '', at: +o.cal.at || 0 } : null, told: o?.told === true, back: o?.back && Array.isArray(o.back.items) ? { ...read(o.back), at: +o.back.at || 0 } : null });
 let S = load(null), mem = false; try { S = load(JSON.parse(localStorage.getItem(KEY) ?? 'null')); } catch { mem = true; }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ v: 1, ...S })); } catch { if (!mem) tell('متصفحك ما يسمح بالحفظ، فالقائمة تروح إذا قفلت الصفحة.'); mem = true; } };
-let today = here(), view = parts(today), pick = null, fail = false, prompt = null;
+let today = here(), view = parts(today), pick = null, fail = false, prompt = null, hint = S.push && !S.cal && !S.told;   // hint: نقترح أداة الشاشة مرة وحدة، وبعد ما تتضبط التنبيهات
 const change = () => { save(); draw(); later(); };
 
 // ————— الرسم
@@ -112,15 +113,19 @@ const note = t => { const e = document.querySelector('dialog[open] [role=status]
 let timer = 0, busy = false, again = false; const later = (ms = 1200) => { clearTimeout(timer); timer = setTimeout(sync, ms); };
 const mark = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].slice(0, 12).map(b => b.toString(16).padStart(2, '0')).join('');
 async function sync() {
-  if (!S.push && !S.link) return; if (busy) { again = true; return; } busy = true; let bad = false;
+  if (!S.push && !S.link && !S.cal) return; if (busy) { again = true; return; } busy = true; let bad = false;
   if (S.link) try { await pull(); } catch { bad = true; }
+  if (S.cal) try { await feed(); } catch { bad = true; }
   if (S.push) try { const s = await Push.subscription(true); if (!s) S.push = Push.state() !== 'denied' && S.push; else { const L = plan(S.items, S.paid, S.hour), h = await mark(s.endpoint + JSON.stringify(L)); if (h !== S.sent || Date.now() - S.sentAt > 7 * 864e5) { await Push.upload(s, L); S.sent = h; S.sentAt = Date.now(); save(); } } } catch { bad = true; }
   fail = bad; busy = false; if (again) { again = false; return sync(); } tip(); if ($('#opts').open) status();
 }
+// تقويم الجوال: نسخة مشفّرة تنرفع إذا تغير شي، ومرة بالأسبوع عشان ما تنمسح
+const recent = n => Object.fromEntries(Object.entries(S.paid).filter(([k]) => +k.split('|')[1] > today - n)), zoneName = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+async function feed(c = S.cal) { const o = { items: S.items, paid: recent(60), tz: zoneName(), money: c.m }, h = await mark(JSON.stringify(o)); if (h === c.h && Date.now() - c.at < 7 * 864e5) return; await Cal.put(c, o); c.h = h; c.at = Date.now(); save(); }
 // تعديلات الأداة المربوطة: تنطبق على القائمة، وتبقى نسخة قبلها عشان يرجع لها متى ما بغى
 async function pull() {
-  const L = S.link, s = S.push ? await Push.subscription(true).catch(() => null) : null, sub = s && Push.keys(s), old = structuredClone({ items: S.items, paid: S.paid }), tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const names = await Link.exchange(S, L, () => ({ items: S.items, paid: Object.fromEntries(Object.entries(S.paid).filter(([k]) => +k.split('|')[1] > today - 400)), hour: S.hour, tz, sub }), mark);
+  const L = S.link, s = S.push ? await Push.subscription(true).catch(() => null) : null, sub = s && Push.keys(s), old = structuredClone({ items: S.items, paid: S.paid }), tz = zoneName();
+  const names = await Link.exchange(S, L, () => ({ items: S.items, paid: recent(400), hour: S.hour, tz, sub, cal: S.cal && { t: S.cal.t, w: S.cal.w, m: S.cal.m } }), mark);
   if (names.length) S.back = { ...old, at: Date.now() }; save(); if ($('#bot').open) bot(); if (names.length) { draw(); tell(`أداتك حدّثت: ${names.slice(0, 3).join('، ')}${names.length > 3 ? '…' : ''}`, undoBot); }
 }
 function undoBot() { if (!S.back) return; Object.assign(S, { items: S.back.items, paid: S.back.paid, back: null }); change(); }
@@ -142,6 +147,17 @@ $('#rg').onclick = () => {
   if (!yes.length) { $('#rw').textContent = no.length ? `ما انضاف شي. ${no.slice(0, 3).join('، ')}.` : 'القائمة اللي بالرد فاضية.'; return; }
   $('#reply').close(); change(); tell(`انضاف ${cnt(yes.length, 'شي واحد', 'شيئين', 'أشياء', 'شي')}${no.length ? `، وما انضاف ${no[0]}` : ''}`, () => { Object.assign(S, old); change(); });
 };
+// أداة الشاشة الرئيسية عن طريق تقويم الجوال
+function widget(t) {
+  const c = S.cal, a = $('#ka'); $('#kn').hidden = !!c; $('#ky').hidden = !c; a.hidden = android; a.target = ios ? '_self' : '_blank'; if (c) { a.href = ios ? Cal.phone(c) : Cal.google(c); $('#km').checked = c.m; } else a.removeAttribute('href');
+  a.textContent = ios ? 'أضفها لتقويم الآيفون' : 'أضفها لتقويم قوقل'; $('#k1').textContent = ios ? 'اضغط «أضفها لتقويم الآيفون»، ووافق على الاشتراك.' : android ? 'انسخ الرابط. ومن كمبيوتر افتح calendar.google.com، ثم «إضافة تقاويم أخرى»، ثم «من عنوان URL»، والصقه. قوقل ما تقبله إلا من الكمبيوتر.' : 'اضغط «أضفها لتقويم قوقل» ووافق، ويطلع بتقويم جوالك.'; $('#k2').textContent = ios ? 'من شاشتك الرئيسية: اضغط مطوّل، ثم «إضافة أداة»، ثم التقويم، واختر الشكل اللي فيه قائمة المواعيد.' : 'من شاشة جوالك: اضغط مطوّل، ثم الأدوات، ثم تقويم قوقل.';
+  $('#kw').textContent = t ?? (c ? `${ios ? 'الجوال يحدّث التقويم كل كم ساعة، فالجديد ما يطلع على طول.' : 'قوقل تحدّثه كل كم ساعة، وأحيانًا بعد يوم، وتقدر تقرا مواعيده لأنه بحسابك عندها.'} ورابطه يعرض بس وما يعدّل، بس لا ترسله لأحد.` : 'تنحفظ من قائمتك نسخة مشفّرة بالسيرفر، ومفتاحها داخل رابط تقويمك، وتنمسح إذا فصلته.');
+}
+$('#kb').onclick = () => { $('#opts').close(); $('#kn').disabled = false; widget(); show($('#cald')); };
+$('#kn').onclick = async () => { if (!S.items.some(x => x.first)) return widget('أضف شي له تاريخ أول، عشان يطلع لك فيها.'); $('#kn').disabled = true; const c = Cal.fresh(); try { await feed(c); } catch { $('#kn').disabled = false; return widget('ما قدرنا نجهّزها الحين. تأكد من النت وجرب مرة ثانية.'); } S.cal = c; save(); widget(); later(100); };
+$('#km').onchange = async () => { S.cal.m = $('#km').checked; save(); try { await feed(); widget(S.cal.m ? 'صارت المبالغ تطلع مع كل موعد.' : 'صار يطلع الاسم بس، بدون مبلغ.'); } catch { widget('ينحفظ إذا رجع النت.'); } later(100); };
+$('#kc').onclick = async () => widget(await clip(Cal.address(S.cal)) ? ios ? 'انتسخ. إذا ما فتح معك الزر: بتطبيق التقويم اضغط زر التقويمات، ثم «إضافة تقويم»، ثم «إضافة تقويم اشتراك»، والصقه.' : 'انتسخ. الصقه بالتقويم مكان الرابط (URL).' : 'ما قدرنا ننسخ من هالمتصفح.');
+$('#kx').onclick = async () => { try { await Cal.close(S.cal); } catch { return widget('ما قدرنا نفصلها الحين. تأكد من النت وجرب مرة ثانية.'); } S.cal = null; save(); $('#kn').disabled = false; widget('انفصلت، وانمسحت النسخة من السيرفر. وإذا بقى التقويم بجوالك، ألغِ اشتراكه من تطبيق التقويم.'); later(100); };
 async function enable() {
   let bad = ''; try { const s = await Push.subscribe(); if (!s) bad = 'ما انسمح للتنبيهات. تقدر تفتحها من إعدادات الجوال.'; else { S.push = true; S.quiet = false; S.sent = ''; save(); await sync(); if (fail) bad = 'انفتحت، بس ما وصلنا لسيرفر التنبيهات. نحاول إذا رجع النت.'; } }
   catch { bad = 'ما قدرنا نشغّلها الحين. تأكد من النت وجرب مرة ثانية.'; } draw(); status(); if (bad) note(bad); else if (!$('#opts').open) tell('تمام، يجيك إشعار قبل كل موعد.');
@@ -149,7 +165,7 @@ async function enable() {
 function tip() {
   const h = $('#tip'), b = $('#tb'), st = Push.state(), put = (t, l, f) => { $('#tt').textContent = t; b.hidden = !l; b.textContent = l ?? ''; b.onclick = f; h.hidden = false; }, off = S.items.length > 0 && (!S.push || st !== 'on' || fail);
   $('#set').classList.toggle('off', off); $('#set').setAttribute('aria-label', `التنبيهات والإعدادات${off ? '، التنبيهات مقفلة' : ''}`);
-  if (ios && !installed) put(S.items.length ? 'التنبيهات على الآيفون تشتغل إذا أضفت التطبيق لشاشتك.' : 'أضفه لشاشتك أول، عشان تجيك التنبيهات على الآيفون.', 'كيف أضيفه؟', guide); else if (S.items.length && (st === 'ask' || (st === 'on' && !S.push && !S.quiet))) put('فعّل التنبيهات ويجيك إشعار قبل كل موعد.', 'فعّلها', enable); else if (prompt && !installed) put('ثبّته على جهازك ويفتح مثل أي تطبيق.', 'ثبّته', async () => { const p = prompt; prompt = null; p.prompt(); await p.userChoice.catch(() => {}); tip(); }); else if ((S.push || S.link) && fail) put('آخر تعديل ما وصل للسيرفر.', 'حاول الحين', () => { fail = false; sync(); }); else h.hidden = true;
+  if (ios && !installed) put(S.items.length ? 'التنبيهات على الآيفون تشتغل إذا أضفت التطبيق لشاشتك.' : 'أضفه لشاشتك أول، عشان تجيك التنبيهات على الآيفون.', 'كيف أضيفه؟', guide); else if (S.items.length && (st === 'ask' || (st === 'on' && !S.push && !S.quiet))) put('فعّل التنبيهات ويجيك إشعار قبل كل موعد.', 'فعّلها', enable); else if (prompt && !installed) put('ثبّته على جهازك ويفتح مثل أي تطبيق.', 'ثبّته', async () => { const p = prompt; prompt = null; p.prompt(); await p.userChoice.catch(() => {}); tip(); }); else if ((S.push || S.link || S.cal) && fail) put('آخر تعديل ما وصل للسيرفر.', 'حاول الحين', () => { fail = false; sync(); }); else if (hint && S.push && !S.cal && S.items.some(x => x.first)) { if (!S.told) { S.told = true; save(); } put('تبي مواعيدك أداة على شاشتك الرئيسية؟', 'وريني', () => { hint = false; tip(); $('#kb').onclick(); }); } else h.hidden = true;
 }
 function status() {
   const st = Push.state(), p = $('#ps'), B = $('#pb'), btn = (t, f, c = '') => { const b = mk('button', `btn ${c}`, t); b.onclick = f; return b; }, L = plan(S.items, S.paid, S.hour); B.replaceChildren();
