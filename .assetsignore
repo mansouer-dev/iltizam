@@ -1,0 +1,11 @@
+.git
+.github
+.assetsignore
+.wrangler
+node_modules
+server
+test
+art
+README.md
+LICENSE
+wrangler.jsonc
