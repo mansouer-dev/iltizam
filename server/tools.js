@@ -27,13 +27,13 @@ export const TOOLS = [
 
 const line = (x, S, T) => { const n = x.first ? ahead(x, T, S.paid) : undefined, g = x.last ? progress(x, T, S.paid) : null; return `${list(x.name, x.type, riyal(x.amount), EVERY[x.every], !x.first ? 'بدون تاريخ' : n === undefined ? 'خلص' : n < T ? `متأخر ${days(T - n)} (${iso(n)})` : `${WD[parts(n).w]} ${iso(n)} (${wait(n - T)})`, g?.left && g.n > 1 && `باقي ${pays(g.left, x)}`, x.auto && 'ينخصم لحاله')} [id: ${x.id}]`; };
 const bad = text => ({ text, error: true, ops: [] });
-// نفس القائمة كبيانات مرتبة، لأداة الشاشة الرئيسية أو أي تقويم: مواعيد كل عنصر لست شهور، واللي خلص منها بهالشهر
+// نفس القائمة كبيانات مرتبة، لأداة الشاشة الرئيسية أو أي تقويم: مواعيد كل عنصر لين نهاية الشهر السادس بعد هذا، واللي خلص منها بهالشهر
 const WORD = Object.fromEntries(Object.entries(REPEAT).map(([word, every]) => [every, word]));
 const sheet = (L, S, T, left) => {
-  const p = parts(T), a = at(p.y, p.m, 1), b = at(p.y, p.m + 1, 0), z = at(p.y, p.m + 6, 0);
+  const p = parts(T), a = at(p.y, p.m, 1), b = at(p.y, p.m + 1, 0), z = at(p.y, p.m + 7, 0);
   return { today: iso(T), left_this_month: fix(left), notifications: !!S.sub, items: L.map(x => {
     const all = x.first ? between(x, Math.min(a, T - LATE), z) : [], g = x.last ? progress(x, T, S.paid) : null, open = n => isDue(x, n, T, S.paid);
-    return { id: x.id, name: x.name, ...(x.type && { type: x.type }), ...(x.amount && { amount: x.amount }), repeat: WORD[x.every], auto_paid: x.auto, ...(g && { payments_left: g.left }), due: all.filter(open).map(iso), done: all.filter(n => n >= a && n <= b && !open(n)).map(iso) };
+    return { id: x.id, name: x.name, ...(x.type && { type: x.type }), ...(x.amount && { amount: x.amount }), repeat: WORD[x.every], ...(!x.first && { undated: true }), auto_paid: x.auto, ...(g && { payments_left: g.left }), due: all.filter(open).map(iso), done: all.filter(n => n >= a && n <= b && !open(n)).map(iso) };
   }) };
 };
 // ينفذ الأداة على نسخة من القائمة، ويرجع الرد والتعديلات اللي تنطبق على الجوال
