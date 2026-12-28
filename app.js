@@ -1,8 +1,9 @@
-// التزاماتي: القائمة محفوظة بهالجهاز، وما يطلع منها شي إلا رسائل التنبيه وهي مشفّرة.
+// التزاماتي: القائمة محفوظة بهالجهاز، وما يطلع منها شي إلا مشفّر: رسائل التنبيه، ونسخة لكلود إذا ربطه صاحبها.
 import { at, parts, iso, num, next, between, lastOf, here, key, isDue, current, ahead, progress, EVERY, TIMES } from './dues.js';
 import { item, read, day, before, fix } from './list.js';
 import { plan, cnt, days, wait, money, riyal, pays, list } from './remind.js';
 import * as Push from './push.js';
+import * as Link from './link.js';
 import { b64, un64 } from './crypt.js';
 
 const $ = s => document.querySelector(s), mk = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; if (t === 'button') e.type = 'button'; return e; };
@@ -11,7 +12,7 @@ const sum = L => fix(L.reduce((n, x) => n + x, 0)), nid = () => Date.now().toStr
 const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 
 // ————— المحفوظ: أي شي ينقرأ ينفحص قبل ما ينعرض
-const KEY = 'iltizam', load = o => ({ ...read(o), hour: Number.isInteger(o?.hour) && o.hour >= 6 && o.hour <= 23 ? o.hour : 10, before: before(o?.before), push: o?.push === true, quiet: o?.quiet === true, sent: typeof o?.sent === 'string' ? o.sent.slice(0, 80) : '', sentAt: +o?.sentAt || 0 });
+const KEY = 'iltizam', load = o => ({ ...read(o), hour: Number.isInteger(o?.hour) && o.hour >= 6 && o.hour <= 23 ? o.hour : 10, before: before(o?.before), push: o?.push === true, quiet: o?.quiet === true, sent: typeof o?.sent === 'string' ? o.sent.slice(0, 80) : '', sentAt: +o?.sentAt || 0, link: /^[\w-]{43}$/.test(o?.link?.t) ? { t: o.link.t, ack: Number.isInteger(o.link.ack) ? o.link.ack : 0, h: typeof o.link.h === 'string' ? o.link.h.slice(0, 80) : '', used: +o.link.used || 0 } : null });
 let S = load(null), mem = false; try { S = load(JSON.parse(localStorage.getItem(KEY) ?? 'null')); } catch { mem = true; }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ v: 1, ...S })); } catch { if (!mem) tell('متصفحك ما يسمح بالحفظ، فالقائمة تروح إذا قفلت الصفحة.'); mem = true; } };
 let today = here(), view = parts(today), pick = null, fail = false, prompt = null;
@@ -101,20 +102,34 @@ $('#ef').onsubmit = e => {
   tell(old ? `تعدّل: ${x.name}` : `انضاف: ${x.name}${n !== undefined ? `، ${wait(n - today)}` : ''}`, () => { const k = S.items.findIndex(o => o.id === x.id); if (k < 0) return; if (old) S.items[k] = old; else S.items.splice(k, 1); change(); });
 };
 $('#er').onclick = () => { const i = S.items.findIndex(o => o.id === id), old = S.items[i]; $('#edit').close(); if (!old) return; S.items.splice(i, 1); change(); tell(`انحذف: ${old.name}`, () => { S.items.splice(i, 0, old); change(); }); };
-$('#add').onclick = () => edit(''); $('#hv').onclick = () => $('#rs').onclick();
+$('#add').onclick = () => edit(''); $('#hv').onclick = () => $('#rs').onclick(); $('#hc2').onclick = () => $('#ai').onclick();
 document.querySelectorAll('dialog').forEach(d => { d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-close]')) d.close(); }); });
 function tell(t, undo) { const h = $('#say'); clearTimeout(hush); h.replaceChildren(mk('span', '', t)); if (undo) { const b = mk('button', '', 'تراجع'); b.onclick = () => { undo(); h.hidden = true; }; h.append(b); } h.hidden = false; hush = setTimeout(() => { h.hidden = true; }, 7000); }
 
 // ————— التنبيهات
 // الرسالة تطلع بالنافذة المفتوحة إذا فيه، لأن اللي وراها ما ينشاف
 const note = t => { const e = document.querySelector('dialog[open] [role=status]'); if (e) { e.textContent = t; e.hidden = false; } else tell(t); };
-let timer = 0, busy = false, again = false; const later = () => { clearTimeout(timer); timer = setTimeout(sync, 1200); };
+let timer = 0, busy = false, again = false; const later = (ms = 1200) => { clearTimeout(timer); timer = setTimeout(sync, ms); };
 const mark = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].slice(0, 12).map(b => b.toString(16).padStart(2, '0')).join('');
 async function sync() {
-  if (!S.push) return; if (busy) { again = true; return; } busy = true;
-  try { const s = await Push.subscription(true); if (!s) { S.push = Push.state() !== 'denied' && S.push; } else { const L = plan(S.items, S.paid, S.hour), h = await mark(s.endpoint + JSON.stringify(L)); if (h !== S.sent || Date.now() - S.sentAt > 7 * 864e5) { await Push.upload(s, L); S.sent = h; S.sentAt = Date.now(); save(); } fail = false; } }
-  catch { fail = true; } busy = false; if (again) { again = false; return sync(); } tip(); if ($('#opts').open) status();
+  if (!S.push && !S.link) return; if (busy) { again = true; return; } busy = true; let bad = false;
+  if (S.link) try { await pull(); } catch { bad = true; }
+  if (S.push) try { const s = await Push.subscription(true); if (!s) S.push = Push.state() !== 'denied' && S.push; else { const L = plan(S.items, S.paid, S.hour), h = await mark(s.endpoint + JSON.stringify(L)); if (h !== S.sent || Date.now() - S.sentAt > 7 * 864e5) { await Push.upload(s, L); S.sent = h; S.sentAt = Date.now(); save(); } } } catch { bad = true; }
+  fail = bad; busy = false; if (again) { again = false; return sync(); } tip(); if ($('#opts').open) status();
 }
+// تعديلات كلود: تنطبق على القائمة، ويقدر يتراجع عنها
+async function pull() {
+  const L = S.link, s = S.push ? await Push.subscription(true).catch(() => null) : null, sub = s && Push.keys(s), old = structuredClone({ items: S.items, paid: S.paid }), tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const names = await Link.exchange(S, L, () => ({ items: S.items, paid: Object.fromEntries(Object.entries(S.paid).filter(([k]) => +k.split('|')[1] > today - 400)), hour: S.hour, tz, sub }), mark); save(); if ($('#bot').open) bot();
+  if (names.length) { draw(); tell(`كلود حدّث قائمتك: ${names.slice(0, 3).join('، ')}${names.length > 3 ? '…' : ''}`, () => { Object.assign(S, old); change(); }); }
+}
+function bot() {
+  const L = S.link; $('#bl').hidden = !L; $('#bm').hidden = !!L; $('#bw').hidden = false; $('#bw').textContent = !L ? 'عشان يقدر كلود يشوف قائمتك، تنحفظ منها نسخة مشفّرة بالسيرفر ومفتاحها داخل رابطك أنت. وتنمسح إذا فصلته.' : `${L.used ? `آخر مرة استخدمه كلود ${say(here(new Date(L.used)))}. ` : ''}اللي معه الرابط يشوف قائمتك ويعدلها، فلا ترسله لأحد.`; if (L) $('#ba').href = Link.adder(L.t); else $('#ba').removeAttribute('href');
+}
+$('#ai').onclick = () => { $('#bm').disabled = false; bot(); show($('#bot')); };
+$('#bm').onclick = async () => { $('#bm').disabled = true; S.link = { t: Link.newToken(), ack: 0, h: '', used: 0 }; try { await pull(); } catch { S.link = null; save(); bot(); $('#bm').disabled = false; return note('ما قدرنا نجهّزه الحين. تأكد من النت وجرب مرة ثانية.'); } bot(); };
+$('#bc').onclick = () => copy(Link.address(S.link.t), 'انتسخ. الصقه بكلود، ولا ترسله لأحد.');
+$('#bx').onclick = async () => { const t = S.link.t; try { await Link.close(t); } catch { return note('ما قدرنا نفصله الحين. تأكد من النت وجرب مرة ثانية.'); } S.link = null; save(); bot(); $('#bm').disabled = false; note('انفصل، وانمسحت النسخة من السيرفر.'); };
 async function enable() {
   let bad = ''; try { const s = await Push.subscribe(); if (!s) bad = 'ما انسمح للتنبيهات. تقدر تفتحها من إعدادات الجوال.'; else { S.push = true; S.quiet = false; S.sent = ''; save(); await sync(); if (fail) bad = 'انفتحت، بس ما وصلنا لسيرفر التنبيهات. نحاول إذا رجع النت.'; } }
   catch { bad = 'ما قدرنا نشغّلها الحين. تأكد من النت وجرب مرة ثانية.'; } draw(); status(); if (bad) note(bad); else if (!$('#opts').open) tell('تمام، يجيك إشعار قبل كل موعد.');
@@ -122,7 +137,7 @@ async function enable() {
 function tip() {
   const h = $('#tip'), b = $('#tb'), st = Push.state(), put = (t, l, f) => { $('#tt').textContent = t; b.hidden = !l; b.textContent = l ?? ''; b.onclick = f; h.hidden = false; }, off = S.items.length > 0 && (!S.push || st !== 'on' || fail);
   $('#set').classList.toggle('off', off); $('#set').setAttribute('aria-label', `التنبيهات والإعدادات${off ? '، التنبيهات مقفلة' : ''}`);
-  if (ios && !installed) put(S.items.length ? 'التنبيهات على الآيفون تشتغل إذا أضفت التطبيق لشاشتك.' : 'أضفه لشاشتك أول، عشان تجيك التنبيهات على الآيفون.', 'كيف أضيفه؟', guide); else if (S.items.length && (st === 'ask' || (st === 'on' && !S.push && !S.quiet))) put('فعّل التنبيهات ويجيك إشعار قبل كل موعد.', 'فعّلها', enable); else if (prompt && !installed) put('ثبّته على جهازك ويفتح مثل أي تطبيق.', 'ثبّته', async () => { const p = prompt; prompt = null; p.prompt(); await p.userChoice.catch(() => {}); tip(); }); else if (S.push && fail) put('آخر تعديل ما وصل لسيرفر التنبيهات.', 'حاول الحين', () => { fail = false; sync(); }); else h.hidden = true;
+  if (ios && !installed) put(S.items.length ? 'التنبيهات على الآيفون تشتغل إذا أضفت التطبيق لشاشتك.' : 'أضفه لشاشتك أول، عشان تجيك التنبيهات على الآيفون.', 'كيف أضيفه؟', guide); else if (S.items.length && (st === 'ask' || (st === 'on' && !S.push && !S.quiet))) put('فعّل التنبيهات ويجيك إشعار قبل كل موعد.', 'فعّلها', enable); else if (prompt && !installed) put('ثبّته على جهازك ويفتح مثل أي تطبيق.', 'ثبّته', async () => { const p = prompt; prompt = null; p.prompt(); await p.userChoice.catch(() => {}); tip(); }); else if ((S.push || S.link) && fail) put('آخر تعديل ما وصل للسيرفر.', 'حاول الحين', () => { fail = false; sync(); }); else h.hidden = true;
 }
 function status() {
   const st = Push.state(), p = $('#ps'), B = $('#pb'), btn = (t, f, c = '') => { const b = mk('button', `btn ${c}`, t); b.onclick = f; return b; }, L = plan(S.items, S.paid, S.hour); B.replaceChildren();
@@ -148,7 +163,7 @@ $('#bg').onclick = () => { let o = null; const t = $('#bt').value.replace(/\s+/g
 $('#wp').onclick = () => { if (!wipe) { wipe = 1; $('#wp').textContent = 'متأكد؟ اضغط مرة ثانية'; return; } wipe = 0; $('#opts').close(); const old = structuredClone(S); S.items = []; S.paid = {}; change(); tell('انمسحت القائمة.', () => { S.items = old.items; S.paid = old.paid; change(); }); };
 
 // ————— البداية، واليوم يتغير والتطبيق مفتوح
-const tick = () => { const n = here(); if (n !== today) { const p = parts(today); if (view.y === p.y && view.m === p.m) view = parts(n); today = n; draw(); later(); } }; setInterval(tick, 6e4); document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); draw(); later(); } });
-addEventListener('storage', e => { if (e.key === KEY) { try { S = load(JSON.parse(e.newValue)); } catch { return; } draw(); } });
+const tick = () => { const n = here(); if (n !== today) { const p = parts(today); if (view.y === p.y && view.m === p.m) view = parts(n); today = n; draw(); later(); } }; setInterval(() => { tick(); if (S.link && !document.hidden) sync(); }, 6e4); document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); draw(); later(100); } });
+addEventListener('storage', e => { if (e.key === KEY) { try { Object.assign(S, load(JSON.parse(e.newValue))); } catch { return; } draw(); } });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-paint(); later();
+paint(); later(100);

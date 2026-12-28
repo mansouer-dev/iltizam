@@ -24,12 +24,12 @@
   <section class="tip" id="tip" hidden><p id="tt"></p><button type="button" id="tb"></button></section>
   <section class="soon" id="soon" hidden><span>أقرب موعد</span><b id="nn"></b><strong id="nw"></strong><span id="nd"></span><button type="button" class="btn alt" id="np">دفعتها</button></section>
   <section id="loose" hidden><h2>ناقصها تاريخ</h2><ul class="rows" id="lr"></ul></section>
-  <section><div class="head"><h2 id="lt"></h2><button type="button" id="clear" hidden>كل الشهر</button></div><ul class="rows" id="list"></ul><p class="empty" id="empty" hidden></p><div id="start" hidden><button type="button" id="hv">عندك نسخة؟ الصقها</button></div></section>
+  <section><div class="head"><h2 id="lt"></h2><button type="button" id="clear" hidden>كل الشهر</button></div><ul class="rows" id="list"></ul><p class="empty" id="empty" hidden></p><div id="start" hidden><button type="button" id="hc2">خل كلود يدخلها عنك</button><button type="button" id="hv">عندك نسخة؟ الصقها</button></div></section>
   <section id="parts" hidden><div class="head"><h2>اللي لها نهاية</h2><b id="pt"></b></div><ul class="plans" id="pl"></ul></section>
   <section id="cost" hidden><h2>كم تكلفك بالسنة</h2><ul class="costs" id="cl"></ul><p class="note" id="heavy" hidden></p></section>
-  <footer><p>مجاني وبدون تسجيل. قائمتك محفوظة بجوالك بس. وسيرفر التنبيهات يوصله وقت الإشعار ونص مشفّر ما يقدر يقراه، بدون اسم ولا مبلغ.</p><p>سواها <a href="https://x.com/mansouer_" rel="noopener" target="_blank">منصور</a>. <a href="https://mansouer-dev.github.io/">أدوات وألعاب ثانية</a>.</p></footer>
+  <footer><p>مجاني وبدون تسجيل. قائمتك محفوظة بجوالك، ولا تطلع نسختها المشفّرة إلا إذا ربطت كلود. وسيرفر التنبيهات يوصله وقت الإشعار ونص مشفّر ما يقدر يقراه، بدون اسم ولا مبلغ.</p><p>سواها <a href="https://x.com/mansouer_" rel="noopener" target="_blank">منصور</a>. <a href="https://mansouer-dev.github.io/">أدوات وألعاب ثانية</a>.</p></footer>
 </main>
-<div class="bar"><div id="say" role="status" hidden></div><div class="acts"><button type="button" class="btn" id="add">أضف</button><button type="button" class="btn alt set" id="set" aria-label="التنبيهات والإعدادات"><svg viewBox="0 0 24 24"><path d="M6 9.5a6 6 0 0 1 12 0c0 5 2 6 2 7H4c0-1 2-2 2-7Z"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg></button></div></div>
+<div class="bar"><div id="say" role="status" hidden></div><div class="acts"><button type="button" class="btn" id="add">أضف</button><button type="button" class="btn alt set" id="ai" aria-label="خل كلود يدخلها عنك"><svg viewBox="0 0 24 24"><path d="M4 5h16v11.500H10L5.500 20v-3.500H4Z"/><path d="M12 8v5.500m-2.750-2.750h5.500"/></svg></button><button type="button" class="btn alt set" id="set" aria-label="التنبيهات والإعدادات"><svg viewBox="0 0 24 24"><path d="M6 9.5a6 6 0 0 1 12 0c0 5 2 6 2 7H4c0-1 2-2 2-7Z"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg></button></div></div>
 
 <dialog id="edit" aria-labelledby="eh"><form id="ef" novalidate>
   <h2 id="eh"></h2>
@@ -51,6 +51,12 @@
   <div class="chips"><button type="button" id="bk">انسخ نسخة</button><button type="button" id="rs">استرجع نسخة</button><button type="button" id="tx">انسخها كنص</button><button type="button" id="wp" class="bad">امسح كل شي</button></div>
   <div class="end"><button type="button" class="btn alt" data-close>تمام</button></div>
 </div></dialog>
+
+<dialog id="bot" aria-labelledby="ah"><div class="stack"><h2 id="ah">خل كلود يدخلها عنك</h2>
+  <p>اربطه مرة وحدة، وبعدها قل لكلود بكلامك: «عليّ دين 500 لمحمد يوم 15»، ويدخلها هنا وتجيك تنبيهاتها.</p>
+  <button type="button" class="btn" id="bm">جهّز الرابط</button>
+  <div class="stack" id="bl" hidden><ol class="nums"><li>اضغط «أضفه لكلود»، ثم Add.</li><li>بأي محادثة، قل لكلود وش عليك ومتى.</li><li>تلقاها هنا أول ما تفتح التطبيق.</li></ol><div class="end"><a class="btn" id="ba" target="_blank" rel="noopener noreferrer">أضفه لكلود</a><button type="button" class="btn alt" id="bc">انسخ الرابط</button><button type="button" class="btn alt bad" id="bx">افصله</button></div><p class="soft">إذا ما فتح معك، انسخ الرابط وروح لإعدادات كلود، ثم Connectors، ثم Add custom connector، والصقه.</p></div>
+  <p class="tell" id="bw" role="status"></p><div class="end"><button type="button" class="btn alt" data-close>تمام</button></div></div></dialog>
 
 <dialog id="back" aria-labelledby="bh"><div class="stack"><h2 id="bh">استرجع نسخة</h2><label>الصق النسخة هنا<textarea id="bt" rows="5" autocomplete="off" spellcheck="false" dir="ltr"></textarea></label><p class="tell" id="bs" role="status"></p><div class="end"><button type="button" class="btn" id="bg">استرجعها</button><button type="button" class="btn alt" data-close>إلغاء</button></div></div></dialog>
 

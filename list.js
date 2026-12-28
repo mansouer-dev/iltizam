@@ -10,3 +10,10 @@ export function read(o) {
   for (const [k, v] of Object.entries(o?.paid && typeof o.paid === 'object' ? o.paid : {}).slice(0, 5000)) if (/^[\w-]{1,40}\|\d{4,6}$/.test(k) && Number.isInteger(v)) paid[k] = v;
   return { items, paid };
 }
+// تعديلات كلود. نفس الدالة تطبقها على نسخة السيرفر وعلى الجوال، فتطلع النتيجة وحدة. ترجع اسم العنصر إذا تغير شي
+export function act(S, op) {
+  const id = op?.x?.id ?? op?.id, i = S.items.findIndex(x => x.id === id), old = S.items[i], k = `${id}|${op?.n}`;
+  if (op?.k === 'put') { const x = item(op.x); if (!x || (i < 0 && S.items.length >= 200)) return ''; if (i < 0) S.items.push(x); else S.items[i] = x; return x.name; }
+  if (!old) return ''; if (op.k === 'del') { S.items.splice(i, 1); return old.name; }
+  if (!Number.isInteger(op.n) || !Number.isInteger(op.at)) return ''; if (op.k === 'pay') S.paid[k] = op.at; else if (op.k === 'unpay') delete S.paid[k]; else return ''; return old.name;
+}

@@ -1,5 +1,5 @@
 // يستقبل التنبيه ويعرضه، ويخلي التطبيق يفتح بدون نت
-const V = 'iltizam-1', FILES = ['./', 'style.css', 'app.js', 'dues.js', 'list.js', 'remind.js', 'crypt.js', 'push.js', 'app.webmanifest', 'fonts/changa.woff', 'fonts/plex-400.woff', 'fonts/plex-700.woff', 'icon-192.png', 'icon-180.png', 'badge.png'];
+const V = 'iltizam-2', FILES = ['./', 'style.css', 'app.js', 'dues.js', 'list.js', 'remind.js', 'crypt.js', 'push.js', 'link.js', 'app.webmanifest', 'fonts/changa.woff', 'fonts/plex-400.woff', 'fonts/plex-700.woff', 'icon-192.png', 'icon-180.png', 'badge.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(L => Promise.all(L.filter(k => k.startsWith('iltizam-') && k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 // النسخة الجديدة من النت أول، وإذا النت بطيء أو مقطوع نفتح المحفوظة
