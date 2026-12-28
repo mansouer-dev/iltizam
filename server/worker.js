@@ -1,13 +1,13 @@
 // سيرفر «التزاماتي» على Cloudflare، وله شغلتين:
 // 1) التنبيهات: يستلم من الجوال «متى» مع نص مشفّر، ويرسله بوقته. ما يقدر يقرأ النص، ومفتاحه داخل الجوال.
-// 2) كلود، لمن يربطه بس: نسخة من القائمة مشفّرة بمفتاح داخل رابط كلود. الرابط ما ينحفظ هنا، فما تنفتح إلا لحظة ما يطلبها كلود.
+// 2) ربط أدوات الذكاء، لمن يربطها بس: نسخة من القائمة مشفّرة بمفتاح داخل رابط صاحبها. الرابط ما ينحفظ هنا، فما تنفتح إلا لحظة ما تطلبها أداته.
 import { DurableObject } from 'cloudflare:workers';
 import { b64, boxOf, lock, seal, un64, unlock } from '../crypt.js';
 import { zone } from '../dues.js';
 import { read } from '../list.js';
 import { plan } from '../remind.js';
 import { GUIDE, TOOLS, run } from './tools.js';
-const PAGE = 'https://mansouer-dev.github.io/iltizam/', SITES = new Set(['https://mansouer-dev.github.io']);
+const PAGE = 'https://iltizam.supermansouer.workers.dev/';
 const PUSH = /^(web\.push\.apple\.com|fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|[a-z0-9-]+\.notify\.windows\.com)$/;   // خدمات التنبيه المعروفة بس، عشان ما يصير وسيط لأي موقع
 const MOST = 150, LEN = 1200, BIG = 260000, LIST = 120000, AHEAD = 400 * 864e5, LATE = 432e5;
 const isBody = s => typeof s === 'string' && s.length > 140 && s.length <= LEN && /^[\w-]+$/.test(s);
@@ -16,12 +16,13 @@ const seen = new Map(); let minute = 0;
 const slow = ip => { const m = Math.floor(Date.now() / 6e4), n = m === minute && seen.size < 2e4 ? (seen.get(ip) || 0) + 1 : 1; if (n === 1 && (m !== minute || seen.size >= 2e4)) { seen.clear(); minute = m; } seen.set(ip, n); return n > 40; };
 export const endpoint = s => { try { const u = new URL(s); return typeof s === 'string' && s.length < 900 && u.protocol === 'https:' && !u.port && !u.username && !u.password && PUSH.test(u.hostname) ? u.href : ''; } catch { return ''; } };
 
+const SAFE = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' };
 export default {
   async fetch(req, env) {
-    const u = new URL(req.url), o = req.headers.get('Origin'), say = (b, status = 200) => new Response(JSON.stringify(b), { status, headers: { 'content-type': 'application/json', 'access-control-allow-origin': o, vary: 'Origin', 'cache-control': 'no-store' } });
-    if (req.method === 'GET' && u.pathname === '/') return Response.redirect(PAGE, 302);
-    const bot = /^\/mcp\/([\w-]{43})$/.exec(u.pathname); if (bot) return mcp(req, env, bot[1]);
-    if (!SITES.has(o) && !(env.DEV_ORIGIN && o === env.DEV_ORIGIN)) return new Response('Forbidden', { status: 403 });
+    const u = new URL(req.url), o = req.headers.get('Origin'), say = (b, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...SAFE, 'content-type': 'application/json' } });
+    const bot = /^\/mcp(?:\/([\w-]{43}))?$/.exec(u.pathname); if (bot) return mcp(req, env, bot[1]);
+    // الصفحة تنزل من نفس العنوان، فأي طلب من موقع ثاني مرفوض
+    if (req.method !== 'POST' && u.pathname !== '/key') return new Response('Not found', { status: 404, headers: SAFE }); if (o ? o !== u.origin : req.method === 'POST') return new Response('Forbidden', { status: 403, headers: SAFE });
     const ip = req.headers.get('CF-Connecting-IP'); if (ip && slow(ip)) return say({ error: 'slow' }, 429);
     if (req.method === 'GET' && u.pathname === '/key') return say({ key: await env.KEYS.get(env.KEYS.idFromName('vapid')).open() });
     if (req.method !== 'POST' || !['/plan', '/test', '/stop', '/link', '/unlink'].includes(u.pathname)) return say({ error: 'not found' }, 404);
@@ -41,22 +42,32 @@ export default {
   }
 };
 
-// كلود يكلم هالعنوان ببروتوكول MCP (Streamable HTTP بدون جلسات): كل طلب رد JSON واحد
-const VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'], INFO = { name: 'iltizam', title: 'التزاماتي', version: '1.0.0', websiteUrl: PAGE, icons: [{ src: PAGE + 'icon-192.png', mimeType: 'image/png', sizes: ['192x192'] }] };
+// أي أداة ذكاء تكلم هالعنوان ببروتوكول MCP (Streamable HTTP بدون جلسات). نخدم الإصدار الجديد (2026-07-28) واللي قبله
+const MODERN = '2026-07-28', LEGACY = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'], ALL = [MODERN, ...LEGACY], META = 'io.modelcontextprotocol/', INFO = { name: 'iltizam', title: 'التزاماتي', version: '1.1.0', websiteUrl: PAGE, icons: [{ src: PAGE + 'icon-192.png', mimeType: 'image/png', sizes: ['192x192'] }] };
+// مفتوح لأي موقع لأن المفتاح داخل الرابط نفسه: ما فيه كوكيز ولا حساب ينسرق، والموقع اللي ما عنده الرابط ما يوصل لشي
+const OPEN = { 'access-control-allow-origin': '*', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' };
+const plain = h => { const m = /^=\?base64\?([\w+/=]*)\?=$/.exec(h ?? ''); if (!m) return h; try { return new TextDecoder().decode(Uint8Array.from(atob(m[1]), c => c.charCodeAt(0))); } catch { return null; } };
 async function mcp(req, env, t) {
-  const head = { 'content-type': 'application/json', 'cache-control': 'no-store' }, out = (b, status = 200) => new Response(JSON.stringify(b), { status, headers: head }), fault = (id, code, message, status) => out({ jsonrpc: '2.0', id, error: { code, message } }, status);
-  if (req.method !== 'POST') return new Response(null, { status: 405, headers: { allow: 'POST', 'cache-control': 'no-store' } });
-  const text = await req.text(); if (text.length > 65536) return fault(null, -32600, 'Too large', 413); let q; try { q = JSON.parse(text); } catch { return fault(null, -32700, 'Parse error', 400); }
-  if (!q || typeof q !== 'object' || Array.isArray(q) || q.jsonrpc !== '2.0') return fault(null, -32600, 'Invalid request', 400); if (q.id === undefined || typeof q.method !== 'string') return new Response(null, { status: 202 });
-  if (typeof q.id !== 'string' && typeof q.id !== 'number') return fault(null, -32600, 'Invalid request', 400);
-  const ok = result => out({ jsonrpc: '2.0', id: q.id, result }), link = env.LINKS.get(env.LINKS.idFromName(await boxOf(t)), { locationHint: 'me' });
-  if (q.method === 'initialize') return await link.alive() ? ok({ protocolVersion: VERSIONS.includes(q.params?.protocolVersion) ? q.params.protocolVersion : VERSIONS[0], capabilities: { tools: {} }, serverInfo: INFO, instructions: GUIDE }) : fault(q.id, -32001, 'This link was closed in the app', 404);
-  if (q.method === 'ping') return ok({}); if (q.method === 'tools/list') return ok({ tools: TOOLS });
-  if (q.method !== 'tools/call') return fault(q.id, -32601, 'Method not found'); if (!TOOLS.some(x => x.name === q.params?.name)) return fault(q.id, -32602, 'Unknown tool');
-  const r = await link.call(t, q.params.name, q.params.arguments ?? {}); return ok({ content: [{ type: 'text', text: r.text }], isError: !!r.error });
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...OPEN, 'access-control-allow-methods': 'POST', 'access-control-allow-headers': 'content-type, accept, authorization, mcp-protocol-version, mcp-method, mcp-name, mcp-session-id, last-event-id', 'access-control-max-age': '86400' } });
+  if (req.method !== 'POST') return new Response(null, { status: 405, headers: { ...OPEN, allow: 'POST, OPTIONS' } });
+  const out = (b, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...OPEN, 'content-type': 'application/json' } }), fault = (id, code, message, status, data) => out({ jsonrpc: '2.0', id, error: { code, message, ...(data ? { data } : {}) } }, status);
+  if (!t) t = /^Bearer ([\w-]{43})$/.exec(req.headers.get('Authorization') ?? '')?.[1]; if (!t) return fault(null, -32001, 'Open the app and copy your own link', 401);
+  if (+(req.headers.get('content-length') || 0) > 65536) return fault(null, -32600, 'Too large', 413); const text = await req.text(); if (text.length > 65536) return fault(null, -32600, 'Too large', 413); let q; try { q = JSON.parse(text); } catch { return fault(null, -32700, 'Parse error', 400); }
+  if (!q || typeof q !== 'object' || Array.isArray(q) || q.jsonrpc !== '2.0') return fault(null, -32600, 'Invalid request', 400); if (q.id === undefined || typeof q.method !== 'string') return new Response(null, { status: 202, headers: OPEN });
+  if (typeof q.id !== 'string' && typeof q.id !== 'number') return fault(null, -32600, 'Invalid request', 400); const P = q.params && typeof q.params === 'object' ? q.params : {}, head = req.headers.get('MCP-Protocol-Version') ?? '', meta = P._meta?.[META + 'protocolVersion'], modern = meta !== undefined || (head && !LEGACY.includes(head));
+  if (modern) {
+    const want = String(meta ?? head).slice(0, 40); if (meta !== undefined && head && head !== meta) return fault(q.id, -32020, 'Header mismatch: MCP-Protocol-Version', 400); if (want !== MODERN) return fault(q.id, -32022, 'Unsupported protocol version', 400, { supported: ALL, requested: want });
+    if (!head || req.headers.get('Mcp-Method') !== q.method) return fault(q.id, -32020, 'Header mismatch: Mcp-Method', 400); if (q.method === 'tools/call' && plain(req.headers.get('Mcp-Name')) !== P.name) return fault(q.id, -32020, 'Header mismatch: Mcp-Name', 400);
+  }
+  const ok = (r, keep) => out({ jsonrpc: '2.0', id: q.id, result: modern ? { resultType: 'complete', ...r, ...(keep ? { ttlMs: 36e5, cacheScope: 'public' } : {}) } : r }), link = env.LINKS.get(env.LINKS.idFromName(await boxOf(t)), { locationHint: 'me' }), closed = () => fault(q.id, -32001, 'This link was closed in the app', 404);
+  if (q.method === 'initialize' && !modern) return await link.alive() ? ok({ protocolVersion: LEGACY.includes(P.protocolVersion) ? P.protocolVersion : LEGACY[0], capabilities: { tools: {} }, serverInfo: INFO, instructions: GUIDE }) : closed();
+  if (q.method === 'server/discover' && modern) return await link.alive() ? ok({ supportedVersions: ALL, capabilities: { tools: {} }, _meta: { [META + 'serverInfo']: INFO }, instructions: GUIDE }, true) : closed();
+  if (q.method === 'ping' && !modern) return ok({}); if (q.method === 'tools/list') return ok({ tools: TOOLS }, true);
+  if (q.method !== 'tools/call') return fault(q.id, -32601, 'Method not found', modern ? 404 : 200); if (!TOOLS.some(x => x.name === P.name)) return fault(q.id, -32602, 'Unknown tool', modern ? 400 : 200);
+  const r = await link.call(t, P.name, P.arguments ?? {}); return ok({ content: [{ type: 'text', text: r.text }], isError: !!r.error });
 }
 
-// رابط كلود لكل جوال. التطبيق هو الأصل: يستلم تعديلات كلود بالترتيب، وإذا وصلته كلها يرفع نسخته الجديدة
+// رابط الربط لكل جوال. التطبيق هو الأصل: يستلم تعديلات الأداة بالترتيب، وإذا وصلته كلها يرفع نسخته الجديدة
 export class Link extends DurableObject {
   constructor(ctx, env) { super(ctx, env); this.turn = Promise.resolve(); this.hits = [0, 0]; }
   one(f) { const p = this.turn.then(f, f); this.turn = p.catch(() => {}); return p; }   // طلب بعد طلب، عشان ما يضيع تعديل
@@ -67,11 +78,11 @@ export class Link extends DurableObject {
     if (ops.length) return { ops, used }; if (!g.get('at') && !d) return { gone: true };
     if (d) await s.put({ d, ops: [], at: now }); if (d || now - g.get('at') > 864e5) { if (!d) await s.put('at', now); await s.setAlarm(now + (used ? 400 : 14) * 864e5); } return { ops: [], used };
   }); }
-  // رابط ما استخدمه كلود خلال أسبوعين، أو تطبيق ما انفتح من سنة: ينمسح
+  // رابط ما استخدمته أي أداة خلال أسبوعين، أو تطبيق ما انفتح من سنة: ينمسح
   async alarm() { await this.drop(); }
   call(t, name, args) { return this.one(async () => {
     const s = this.ctx.storage, now = Date.now(), m = Math.floor(now / 6e4); this.hits = this.hits[0] === m ? [m, this.hits[1] + 1] : [m, 1]; if (this.hits[1] > 60) return { text: 'طلبات كثيرة. جرب بعد دقيقة.', error: true };
-    const g = await s.get(['d', 'ops', 'n', 'used']); if (!g.get('d')) return { text: 'الرابط مقفول. من التطبيق: «خل كلود يدخلها»، وانسخ رابط جديد.', error: true };
+    const g = await s.get(['d', 'ops', 'n', 'used']); if (!g.get('d')) return { text: 'الرابط مقفول. من التطبيق جهّز رابط جديد وأضفه من جديد.', error: true };
     let S; try { const o = await unlock(t, g.get('d')); S = { ...read(o), hour: Number.isInteger(o.hour) && o.hour >= 0 && o.hour < 24 ? o.hour : 10, tz: o.tz, sub: o.sub && endpoint(o.sub.e) ? o.sub : null }; } catch { return { text: 'ما قدرنا نفتح القائمة. افتح التطبيق مرة وجرب ثانية.', error: true }; }
     let Z; try { Z = zone(S.tz); } catch { Z = zone('Asia/Riyadh'); } const ops = g.get('ops') || []; if (ops.length > 300) return { text: 'فيه تعديلات كثيرة تنتظر. افتح التطبيق أول عشان يستلمها.', error: true };
     const r = run(name, args, S, Z.today(now)); if (!g.get('used')) await s.setAlarm(now + 400 * 864e5);
